@@ -1,6 +1,7 @@
 import { error, escape, html, json, limited, readJSON, text } from './common.ts';
 import { resourceConfiguration, object, type ResourceConfiguration } from './resource-config.ts';
 import { sanitisePNG } from './png.ts';
+import { postcardForm } from './postcard-form.ts';
 import { lineageEligibleSQL, lineageMediaAllowed, resourceRestoreEligibleSQL } from './resource-lineage.ts';
 import { resourceEnabled, resourceMediaKey, type ResourceEnv, type ResourceRow } from './resources.ts';
 
@@ -114,20 +115,6 @@ async function submitResourcePostcard(req: Request, env: ResourceEnv, resource: 
   }
 }
 
-function contributionForm(resourceBase: string, assetBase: string) {
-  return `<h1>Leave a postcard.</h1><p>Your message stays private until the owner approves it.</p>
-    <form id="guest-postcard" method="post" action="${resourceBase}/api/guest-postcard"><fieldset><legend>Your postcard</legend>
-    <p class="small" id="guest-code-hint">The owner shares this guest code separately. It is not an account password.</p>
-    <label>Guest code<input name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required aria-describedby="guest-code-hint"></label>
-    <label>Your message<textarea name="caption" maxlength="160" rows="4" required></textarea></label>
-    <label>Name or alias (optional)<input name="author" maxlength="60" autocomplete="off"></label>
-    <label class="postcard-consent"><input name="consent" type="checkbox" required> I wrote this and agree that the owner may publish my postcard and alias.</label>
-    <button disabled>Send for approval</button><noscript><p>JavaScript is needed to prepare your postcard image.</p></noscript></fieldset>
-    <p id="postcard-status" role="status" aria-live="polite" tabindex="-1"></p></form>
-    <figure class="postcard-preview"><canvas id="postcard-canvas" width="1200" height="900" aria-hidden="true"></canvas><figcaption>Postcard preview.</figcaption></figure>
-    <script src="${assetBase}/brand/guest-postcard.js" defer></script>`;
-}
-
 export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: string, path: string): Promise<Response> {
   try {
     if (!resourceEnabled(env)) return error('This guestbook is unavailable.', 404);
@@ -167,7 +154,7 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
       const closed = state === 'full'
         ? '<h1>The review queue is full</h1><p>The owner is working through the postcards already waiting. You can still browse the approved collection; try again later.</p>'
         : '<h1>Postcards are closed</h1><p>You can still browse the approved collection.</p>';
-      return html(config.title, `<a href="${publicBase}/">Back to ${escape(config.title)}</a>${state === 'open' ? contributionForm(resourceBase, base) : closed}`, base, 'guestbook', config.theme, 'Send a postcard for owner approval.', url.origin, path, url.origin, config.title);
+      return html(config.title, `<a href="${publicBase}/">Back to ${escape(config.title)}</a>${state === 'open' ? postcardForm(resourceBase, base, 'The owner shares the guest code separately.') : closed}`, base, 'guestbook', config.theme, 'Send a postcard for owner approval.', url.origin, path, url.origin, config.title);
     }
     const items = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND status='approved' AND ${lineageEligibleSQL('i')} ORDER BY created_at DESC,id LIMIT 100`).bind(id).all<ResourceItem>();
     if (tail === '/api/items') return json({ contract: 1, provider: 'guestbook', resource: id, items: items.results.map(item => itemView(item, url, base, row)) });
