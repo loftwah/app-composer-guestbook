@@ -19,6 +19,7 @@ import {
 } from "./common.ts";
 import { sanitisePNG } from "./png.ts";
 import {guestDefaults, submitPostcard} from "./guest.ts";
+import { postcardForm } from "./postcard-form.ts";
 import { resourceEnabled, resourceRoutes, type ResourceEnv } from './resources.ts';
 import { purgeEnquiries } from './enquiry-store.ts';
 import { memberServiceContract } from './member-service.ts';
@@ -251,7 +252,13 @@ const app = {
       }
       if (path === "/contribute") {
         const open = config.guestAccess === 'postcards' && !config.submissionsPaused;
-        return html(String(config.title), `<a href="${base || '/'}">Back to the guestbook</a><h1>Leave a postcard.</h1>${open ? `<p>A small message for this corner of the internet. It stays private until the owner approves it.</p><div class="postcard-workbench"><form id="guest-postcard" method="post" action="${base}/api/guest-postcard"><fieldset><legend>Your postcard</legend><label>Guest code<input name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required aria-describedby="code-hint"></label><p id="code-hint" class="small">An old internet password joke. The browser console has a clue.</p><label>Your message<textarea name="caption" maxlength="160" rows="4" required aria-describedby="message-limit"></textarea></label><p id="message-limit" class="small">Up to 160 characters. Leave out private contact details.</p><label>Name or alias (optional)<input name="author" maxlength="60" autocomplete="off"></label><label class="postcard-consent"><input name="consent" type="checkbox" required> I wrote this and agree that the owner may publish my postcard and alias.</label><button disabled>Send for approval</button><noscript><p>JavaScript is needed to prepare the postcard image. Nothing is submitted without it.</p></noscript></fieldset><p id="postcard-status" role="status" aria-live="polite" tabindex="-1"></p></form><figure class="postcard-preview"><canvas id="postcard-canvas" width="1200" height="900" aria-hidden="true"></canvas><figcaption>Postcard preview. Your message and alias above are included in the submitted image.</figcaption></figure></div><script src="${base}/brand/guest-postcard.js" defer></script>` : '<p>Guest postcards are closed for now. You can still browse the approved collection.</p>'}`, base, 'guestbook', String(config.theme), 'Send a postcard for owner approval.', env.PUBLIC_ORIGIN, path);
+        return html(
+          String(config.title),
+          `<a href="${base || '/'}">Back to the guestbook</a>${open
+            ? postcardForm(base, base, 'An old internet password joke. The browser console has a clue.')
+            : '<h1>Leave a postcard.</h1><p>Guest postcards are closed for now. You can still browse the approved collection.</p>'}`,
+          base, 'guestbook', String(config.theme), 'Send a postcard for owner approval.', env.PUBLIC_ORIGIN, path,
+        );
       }
       const detail = path.match(/^\/item\/([a-zA-Z0-9-]{1,64})$/);
       if (detail) {
