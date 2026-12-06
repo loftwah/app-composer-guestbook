@@ -19,15 +19,17 @@ export function postcardForm(submissionBase: string, assetBase: string, codeHint
         </fieldset>
         <p id="postcard-status" role="status" aria-live="polite" tabindex="-1"></p>
       </form>
-      <figure class="postcard-preview" id="postcard-preview" tabindex="-1" aria-labelledby="postcard-preview-title">
+      <section class="postcard-preview" id="postcard-preview" tabindex="-1" aria-labelledby="postcard-preview-title">
         <div class="postcard-preview-controls">
           <h2 id="postcard-preview-title">Postcard preview</h2>
           <button class="secondary" type="button" data-postcard-solid aria-pressed="false" hidden>Solid</button>
         </div>
-        <canvas id="postcard-canvas" width="1200" height="900" aria-hidden="true"></canvas>
-        <figcaption>Your message and alias appear in the submitted image.</figcaption>
+        <figure>
+          <canvas id="postcard-canvas" width="1200" height="900" aria-hidden="true"></canvas>
+          <figcaption>Your message and alias appear in the submitted image.</figcaption>
+        </figure>
         <a class="postcard-preview-link" href="#postcard-preview-link">Back to the form</a>
-      </figure>
+      </section>
     </div>
     <script src="${assetBase}/brand/guest-postcard.js" defer></script>`;
 }

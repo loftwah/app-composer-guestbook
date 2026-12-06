@@ -163,6 +163,7 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
 .postcard-workbench input,.postcard-workbench textarea{max-width:none;margin-bottom:8px}
 .postcard-workbench .small{margin-top:0}
 .postcard-preview{margin:0;position:sticky;top:24px;min-width:0;scroll-margin-block:16px}
+.postcard-preview figure{margin:0}
 .postcard-preview canvas{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:8px}
 .postcard-preview figcaption{font-size:14px;color:var(--muted);margin-top:12px}
 .postcard-preview-controls,.postcard-actions{background:var(--surface);border:1px solid var(--control);border-radius:14px;padding:10px 14px}
