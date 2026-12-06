@@ -10,13 +10,13 @@ colors:
   dark-border: "#444952"
   dark-control: "#797f8a"
   dark-accent: "#ff9b55"
-  light-bg: "#faf9f7"
+  light-bg: "#fff"
   light-fg: "#22252b"
   light-muted: "#5c616a"
-  light-surface: "#efeeea"
+  light-surface: "#f2f2f2"
   light-field: "#fff"
-  light-border: "#d3d1cc"
-  light-control: "#747983"
+  light-border: "#d2d2d2"
+  light-control: "#777"
   light-accent: "#a63d08"
   postcard-paper: "#f4f0e7"
   postcard-ink: "#20241e"
@@ -42,7 +42,7 @@ components:
 
 **Creative North Star: "The guestbook letterbox"**
 
-Keep the built editorial collection: Space headings, charcoal or warm-light surfaces, orange actions and one ink-line cel animation hero. Guest postcards extend that world with paper, ink and a visible preview. Here / there remains the guestbook identity; Linkarooie names the related collection destination. Owner titles, introductions, layouts and theme settings remain authoritative.
+Keep the built editorial collection: Space headings, charcoal or neutral light surfaces, orange actions and one ink-line cel animation hero. Guest postcards extend that world with paper, ink and a visible preview. Here / there remains the guestbook identity; Linkarooie names the related collection destination. Owner titles, introductions, layouts and theme settings remain authoritative.
 
 **Key Characteristics:**
 - Original self-hosted ink-line cel animation illustration, explicitly separate from submitted contributions.
