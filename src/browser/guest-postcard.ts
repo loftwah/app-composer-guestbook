@@ -70,6 +70,10 @@
     button.textContent = "Check with owner before resending";
     sent = false;
   }
+  const segmenter =
+    typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+      : undefined;
   function draw() {
     if (!context) return;
     const message =
@@ -86,24 +90,40 @@
     context.fillText("A postcard for the guestbook", 92, 128);
     context.fillStyle = "#20241e";
     context.font = "40px system-ui";
-    // Wrap by Unicode code points, including a single unbroken URL/word. Caption remains real accessible text outside the image.
-    let line = "",
-      y = 250;
-    for (const char of Array.from(message)) {
-      if (char === "\n") {
-        context.fillText(line, 92, y);
-        line = "";
-        y += 62;
+    const maxWidth = 1016;
+    const lines: string[] = [];
+    let line = "";
+    for (const word of message.split(" ")) {
+      const combined = line ? line + " " + word : word;
+      if (context.measureText(combined).width <= maxWidth) {
+        line = combined;
         continue;
       }
-      if (context.measureText(line + char).width > 1016) {
-        context.fillText(line, 92, y);
-        line = "";
-        y += 62;
+
+      if (line) lines.push(line);
+      if (context.measureText(word).width <= maxWidth) {
+        line = word;
+        continue;
       }
-      line += char;
+
+      // Only a token wider than the whole card needs to break inside a word.
+      const characters = segmenter
+        ? Array.from(segmenter.segment(word), ({ segment }) => segment)
+        : Array.from(word);
+      line = "";
+      for (const character of characters) {
+        if (line && context.measureText(line + character).width > maxWidth) {
+          lines.push(line);
+          line = "";
+        }
+        line += character;
+      }
     }
-    context.fillText(line, 92, y);
+    lines.push(line);
+    const leading = Math.min(62, 470 / Math.max(1, lines.length - 1));
+    lines.forEach((text, index) => {
+      context.fillText(text, 92, 250 + index * leading, maxWidth);
+    });
     context.font = "28px system-ui";
     // The full alias remains accessible in the page and caption metadata, even if unusually wide in the preview.
     context.fillText(
