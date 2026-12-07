@@ -131,6 +131,7 @@ test("invalid owner destinations fail closed and request query data cannot choos
 // use the current bundled canonical mark, never the superseded 20261018 one.
 test("mounted readers keep their guestbook title and owner returns keep the Composer mark",async()=>{
  const reader=await html("Fixture","","/guestbook","guestbook","midnight","Description","https://composer.loftwah.com","/").text();
+ assert.match(reader, /<header class="app-header mounted-reader">/);
  assert.match(reader, /<a class="brand guestbook-brand" href="\/guestbook\/"><img src="\/guestbook\/brand\/herethere-icon-20261018-96\.png" width="36" height="36" alt=""><strong>Fixture<\/strong><\/a>/);
  assert.match(reader, /<nav aria-label="Collection navigation">[^]*?<a href="\/">App Composer<\/a><\/nav>/);
  const mounted=await html("Fixture","","/guestbook","guestbook","midnight","Description","https://composer.loftwah.com","/owner").text();
