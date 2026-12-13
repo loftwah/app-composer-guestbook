@@ -231,6 +231,7 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
     --glass-ink: #fff;
     --muted: #e2e0f8;
     --composer-accent: #ffb47e;
+    --sky-base: #090520;
     --veil: linear-gradient(#0c03252b, #0c032554);
     --drop: #0303188c;
     --sky:
@@ -251,6 +252,7 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
     --glass-ink: #160a35;
     --muted: #393254;
     --composer-accent: #913200;
+    --sky-base: #f4f2ff;
     --veil: linear-gradient(#ffffff14, #ffffff55);
     --drop: #44237343;
     --sky:
@@ -260,11 +262,6 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
       radial-gradient(ellipse 60% 43% at 0 47%, #a2f5ff, transparent),
       linear-gradient(145deg, #ece1ff, #fbfaff 52%, #eddcff 73%, transparent);
     --refraction: linear-gradient(126deg, #5feaff54, transparent 34%, #af70ff1a 68%, #ff46982d);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) body {
-    background-image: var(--veil), var(--sky);
-    background-size: 100% clamp(60rem, 110vh, 94rem);
-    background-repeat: no-repeat;
   }
   :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(body > header, .collection-hero, .postcard-workbench fieldset, .postcard-preview-controls, .postcard-actions, #config, dialog) {
     background: var(--refraction), var(--lens);
@@ -375,9 +372,12 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
       radial-gradient(ellipse 79% 108% at -25% -55%, transparent 78%, #21ffe43d 92%, #adfffb88 92.6%, transparent 93%);
   }
   :root:not(:has(.postcard-workbench[data-postcard-solid])) body {
-    background-image: var(--veil), var(--ribbon), var(--sky);
-    background-size: 100% clamp(58rem, 110vh, 100rem);
-    background-repeat: repeat-y;
+    background-color: var(--sky-base);
+    background-image:
+      linear-gradient(transparent 65%, var(--sky-base) 99%),
+      var(--veil), var(--ribbon), var(--sky);
+    background-size: 100% clamp(58rem, 110svh, 100rem);
+    background-repeat: no-repeat;
   }
   :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) { box-shadow: var(--float); }
   @media (prefers-reduced-motion: no-preference) {
