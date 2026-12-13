@@ -225,97 +225,7 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
 }
 
 /* The refraction lives in the interface, outside the artwork and export surfaces. */
-@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) {
-    --lens: #100d29c9;
-    --glass-ink: #fff;
-    --muted: #e2e0f8;
-    --composer-accent: #ffb47e;
-    --sky-base: #090520;
-    --veil: linear-gradient(#0c03252b, #0c032554);
-    --drop: #0303188c;
-    --sky:
-      radial-gradient(ellipse 106% 38% at 16% -10%, transparent 81%, #7223fb6b 93%, #ff2d88a8 98.3%, #ffc595 99%, transparent 99.65%),
-      radial-gradient(ellipse 100% 52% at 101% 2%, transparent 64%, #7300fd91 88%, #227fffcc 96%, #40fffbbf 99%, transparent 99.8%),
-      radial-gradient(ellipse 66% 52% at -24% 71%, transparent 78%, #a647ff80 94%, #ff47cda8 98%, transparent 99%),
-      radial-gradient(ellipse 62% 46% at 96% 46%, #ff288d8c, transparent),
-      radial-gradient(ellipse 47% 44% at 3% 13%, #05d6fe80, transparent),
-      linear-gradient(145deg, #1e086d, #0d092c 44%, #341074 66%, transparent 98%);
-    --refraction:
-      radial-gradient(ellipse 66% 145% at -6% -18%, #1ce5ff69, transparent 72%),
-      radial-gradient(ellipse 54% 166% at 113% 114%, #ff288568, transparent 83%),
-      linear-gradient(117deg, transparent 48%, #a862ff22 66%, #ffffff15 66.35%, transparent 67%);
-    --float: 0 18px 40px -18px var(--drop);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid]))[data-theme="light"] {
-    --lens: #ffffffd9;
-    --glass-ink: #160a35;
-    --muted: #393254;
-    --composer-accent: #913200;
-    --sky-base: #f4f2ff;
-    --veil: linear-gradient(#ffffff14, #ffffff55);
-    --drop: #44237343;
-    --sky:
-      radial-gradient(ellipse 110% 40% at 16% -10%, transparent 86%, #b577ff8f 96%, #ff5cb8b8 98.3%, #ffa566 99%, transparent 99.65%),
-      radial-gradient(ellipse 100% 52% at 101% 2%, transparent 75%, #bfaaff80 94%, #00d8f5aa 99%, transparent 99.8%),
-      radial-gradient(ellipse 66% 54% at 102% 25%, #ffc7ed, transparent),
-      radial-gradient(ellipse 60% 43% at 0 47%, #a2f5ff, transparent),
-      linear-gradient(145deg, #ece1ff, #fbfaff 52%, #eddcff 73%, transparent);
-    --refraction: linear-gradient(126deg, #5feaff54, transparent 34%, #af70ff1a 68%, #ff46982d);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(body > header, .collection-hero, .postcard-workbench fieldset, .postcard-preview-controls, .postcard-actions, #config, dialog) {
-    background: var(--refraction), var(--lens);
-    box-shadow: var(--float);
-    -webkit-backdrop-filter: blur(24px) saturate(165%);
-    backdrop-filter: blur(24px) saturate(165%);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled, [aria-pressed="true"]) {
-    border-radius: 14px;
-    box-shadow: 0 6px 14px -4px var(--drop);
-  }
-  @media (hover: hover) {
-    :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled):hover {
-      box-shadow: 0 10px 22px -6px var(--drop);
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled) {
-      transition: translate 180ms ease-out, scale 180ms ease-out, box-shadow 200ms ease-out;
-    }
-    @media (hover: hover) {
-      :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled):hover { translate: 0 -2px; }
-    }
-    :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled):active { translate: 0 1px; scale: .97; }
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled):active {
-    box-shadow: inset 0 3px 8px var(--drop);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) main h1 {
-    color: var(--glass-ink);
-    text-shadow: -.035em .03em 0 #00dfff9c, .035em .055em 0 #ff308e92, 0 .16em .35em var(--drop);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) body > header {
-    margin-block-start: 12px;
-    width: calc(100% - 24px);
-    padding-block: 13px;
-    border-radius: 24px;
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) main h1 { letter-spacing: -.04em; text-wrap: balance; }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero {
-    border-radius: 28px;
-    padding: clamp(18px, 3vw, 42px);
-    gap: clamp(18px, 4vw, 56px);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-art, :root:not(:has(.postcard-workbench[data-postcard-solid])) .gallery img {
-    border-radius: 18px;
-    box-shadow: var(--float);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) .postcard-workbench fieldset { padding: clamp(14px, 2.2vw, 26px); }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) #config { border-radius: 20px; padding: 20px; }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) main:has(.postcard-workbench) > :is(h1, p, a) {
-    text-shadow: 0 2px 7px var(--drop);
-  }
-}
+
 @media screen {
   main:has(.collection-hero), main:has(.postcard-workbench) { padding-top: 20px; }
   :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero {
@@ -368,26 +278,57 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
 
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
   :root:not(:has(.postcard-workbench[data-postcard-solid])) {
-    --ribbon: radial-gradient(ellipse 94% 84% at 83% 110%, transparent 75%, #ff5f2429 87%, #ff9dda88 88%, transparent 88.6%),
-      radial-gradient(ellipse 79% 108% at -25% -55%, transparent 78%, #21ffe43d 92%, #adfffb88 92.6%, transparent 93%);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) body {
-    background-color: var(--sky-base);
-    background-image:
-      linear-gradient(transparent 65%, var(--sky-base) 99%),
-      var(--veil), var(--ribbon), var(--sky);
-    background-size: 100% clamp(58rem, 110svh, 100rem);
-    background-repeat: no-repeat;
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) { box-shadow: var(--float); }
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) {
-      transition: transform .5s cubic-bezier(.16,.85,.25,1.1);
+    --sky-base: #111b20;
+    --wash: #153f48;
+    --highlight: #8ceada;
+    --panel: color-mix(in srgb, var(--sky-base) 92%, white);
+    --float: 0 16px 38px -18px #0009;
+    &[data-theme="light"] {
+      --sky-base: #f5f9fa;
+      --wash: #d3f0ed;
+      --highlight: #095954;
+      --panel: white;
+      --float: 0 16px 38px -18px #19274238;
     }
-    @media (hover:hover) {
-      :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls):is(:hover,:focus-within) :is(.collection-art) {
-        transform: perspective(55rem) translateY(-5px) rotateY(-6deg) rotateZ(-1.5deg);
-      }
+    body {
+      background-color: var(--sky-base);
+      background-image:
+        linear-gradient(transparent 40%, var(--sky-base) 99%),
+        radial-gradient(ellipse 78% 88% at 80% 0%, var(--wash), transparent);
+      background-size: 100% 48rem;
+      background-repeat: no-repeat;
+    }
+    body > header { background: none; padding-block: 16px; }
+    main h1 { text-wrap: balance; letter-spacing: -.04em; }
+    main h2 { letter-spacing: -.025em; text-wrap: balance; }
+    main :is(button, .button) { border-radius: 10px; }
+    main :is(input:not([type=checkbox],[type=radio],[type=range]), textarea) { border-radius: 8px; }
+    main summary { cursor: pointer; }
+    main :is(button, .button):not(:disabled) { min-height: 42px; }
+    @media (max-width: 640px) {
+      body > header { padding-block: 12px; }
+    }
+    main .collection-hero { padding: 0; background: none; }
+    .collection-hero .collection-kicker { color: var(--highlight); font-weight: 700; }
+    .collection-hero .collection-copy h1 { font-family: Georgia,serif; font-weight: 500; font-size: clamp(3.4rem,6vw,5.75rem); letter-spacing: -.04em; }
+    .collection-hero .collection-actions { gap: 12px 22px; align-items: center; }
+    .collection-hero .collection-art { border-radius: 50% 50% 3px 3px; }
+    .collection-hero figcaption { margin-top: 12px; line-height: 1.45; }
+    .collection-section .gallery { gap: clamp(18px,3vw,38px); }
+    .collection-section .gallery article { padding: clamp(9px,1vw,14px); background: white; color: #1b2226; box-shadow: var(--float); border-radius: 4px; }
+    .collection-section .gallery article img { border-radius: 2px; }
+    .collection-section .gallery article :is(h3,p) { padding-inline: 4px; color: #1b2226; }
+    .collection-section .gallery article h3 { font: 600 1.35rem/1.25 Georgia,serif; margin-top: 16px; }
+    .gallery-controls input { padding: 14px; border-radius: 10px; }
+    .postcard-workbench fieldset { padding: clamp(16px,2.2vw,30px); background: var(--panel); border-radius: 12px; }
+    @media (min-width:821px) {
+      main .collection-hero { grid-template-columns: minmax(0,1fr) minmax(15rem,28%); gap: 6%; align-items: center; padding-block: 16px; }
+      .collection-hero figure { margin: 0; }
+      .collection-hero .collection-art { width: 100%; aspect-ratio: 1.1; object-fit: cover; }
+    }
+    @media (max-width:820px) {
+      main .collection-hero .collection-copy h1 { font-size: clamp(2rem,9.4vw,3.8rem); }
+      main .collection-hero .collection-art { border-radius: 50%; }
     }
   }
 }
