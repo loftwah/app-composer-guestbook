@@ -326,6 +326,98 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
     text-shadow: 0 2px 7px var(--drop);
   }
 }
+@media screen {
+  main:has(.collection-hero), main:has(.postcard-workbench) { padding-top: 20px; }
+  :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 35%);
+    padding: clamp(22px, 3vw, 40px);
+    gap: clamp(20px, 4vw, 64px);
+    border-radius: 34px;
+  }
+  .collection-hero .collection-copy h1 { font-size: clamp(3.2rem, 5.7vw, 5.2rem); line-height: .98; max-width: 15ch; }
+  .collection-hero .collection-copy :is(h1,.lede,.collection-kicker) { margin-bottom: 16px; }
+  .collection-hero .collection-copy .lede { font-size: clamp(17px,1.6vw,21px); max-width: 40ch; }
+  .collection-hero figcaption { margin-top: 19px; }
+  .collection-section:has(.gallery-controls) { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) minmax(0,40%); gap: 10px 24px; margin-top: 28px; }
+  .collection-section .collection-heading { display: block; margin: 0; }
+  .collection-heading h2 { font-size: clamp(25px,3vw,40px); line-height: 1.12; letter-spacing: -.035em; margin-bottom: 7px; }
+  .collection-section .gallery-controls { margin: 0; }
+  .collection-section .gallery-controls label { margin: 0; min-width: 0; width: 100%; }
+  .collection-section .gallery-controls input { margin-bottom: 0; }
+  .collection-section :is(.gallery,#gallery-empty,#gallery-count) { grid-column: 1/-1; margin: 0; }
+  .collection-section .gallery { margin-top: 4px; }
+  .collection-section .gallery article img { aspect-ratio: 4/3; }
+  main:has(.postcard-workbench) h1 { margin: 14px 0 10px; line-height: 1; font-size: clamp(2.25rem,4.7vw,4rem); }
+  main:has(.postcard-workbench) .lede { margin: 12px 0 18px; }
+  .postcard-workbench { max-width: none; grid-template-columns: minmax(0,1.16fr) minmax(0,1fr); }
+  .postcard-workbench fieldset .small { margin-bottom: 12px; }
+  @media (max-width: 820px) {
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero { grid-template-columns: minmax(0,1fr) 26%; gap: 12px; align-items: center; padding: 18px; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero :is(figure,.collection-copy) { display: contents; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero .collection-art { grid-column: 2; grid-row: 2; border-radius: 12px; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero .collection-copy h1 { grid-column: 1; grid-row: 2; font-size: clamp(1.8rem,8.8vw,3.6rem); margin: 0; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero :is(.collection-kicker,.lede,.collection-actions,.collection-note,figcaption) { grid-column: 1/-1; margin: 0; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero .collection-kicker { grid-row: 1; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero .collection-copy .lede { margin: 6px 0 0; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero .collection-actions { gap: 2px 12px; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) .collection-hero .collection-actions a { justify-content: center; width: 100%; text-align: center; }
+    .collection-section:has(.gallery-controls) { grid-template-columns: minmax(0,1fr); margin-top: 22px; }
+    .postcard-workbench { grid-template-columns: minmax(0,1fr); }
+    .postcard-workbench fieldset { padding-block: 10px; }
+    .postcard-workbench textarea { min-height: 5.8rem; height: 5.8rem; }
+    .postcard-workbench label { margin-top: 0; }
+    main:has(.postcard-workbench) .lede { font-size: 16px; }
+  }
+  @media (max-width: 540px) {
+    header.app-header:not(.mounted-reader) { flex-wrap: nowrap; gap: 6px; padding-inline: 12px; }
+    header.app-header:not(.mounted-reader) .guestbook-brand { min-width: 0; gap: 7px; }
+    header.app-header:not(.mounted-reader) .guestbook-brand strong { font-size: 16px; line-height: 1.12; }
+    header.app-header:not(.mounted-reader) .app-tools { flex-shrink: 0; }
+  }
+}
+
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  :root:not(:has(.postcard-workbench[data-postcard-solid])) {
+    --prism: linear-gradient(102deg, #25fff6, #5a8fff 28%, #f86cff 54%, #ff4769 81%, #fff1bd);
+    --ribbon: radial-gradient(ellipse 94% 84% at 83% 110%, transparent 75%, #ff5f2429 87%, #ff9dda88 88%, transparent 88.6%),
+      radial-gradient(ellipse 79% 108% at -25% -55%, transparent 78%, #21ffe43d 92%, #adfffb88 92.6%, transparent 93%);
+  }
+  :root:not(:has(.postcard-workbench[data-postcard-solid])) body {
+    background-image: var(--veil), var(--ribbon), var(--sky);
+    background-size: 100% clamp(58rem, 110vh, 100rem);
+    background-repeat: repeat-y;
+  }
+  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls) {
+    isolation: isolate;
+    position: relative;
+    background-image: var(--refraction);
+    box-shadow: var(--rim), var(--float), inset 0 0 35px #ff5f2429;
+  }
+  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--prism) 0 0 / 190% 100%;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) { box-shadow: 0 0 0 2px #ffffff96, -6px 7px 0 #05eff2, 7px 10px 0 #ff4769, 0 22px 34px -8px var(--drop); }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls)::before { animation: spectral-edge 2.4s cubic-bezier(.16,.82,.26,1) both; }
+    :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) {
+      transition: transform .5s cubic-bezier(.16,.85,.25,1.1), box-shadow .4s;
+    }
+    @media (hover:hover) {
+      :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls):is(:hover,:focus-within) :is(.collection-art) {
+        transform: perspective(55rem) translateY(-5px) rotateY(-6deg) rotateZ(-1.5deg);
+        box-shadow: 0 0 0 2px #ffffffb3, -12px 12px 0 #00f5fd, 9px 15px 0 #ff4769, 0 24px 38px -6px var(--drop);
+      }
+    }
+  }
+  @keyframes spectral-edge { from { background-position: 0 0; } to { background-position: 100% 0; } }
+}
 `;
 export function html(
   title: string,
