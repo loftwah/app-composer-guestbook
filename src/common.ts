@@ -276,7 +276,7 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
   }
 }
 
-@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
   :root:not(:has(.postcard-workbench[data-postcard-solid])) {
     --sky-base: #111b20;
     --wash: #153f48;
