@@ -228,14 +228,11 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
   :root:not(:has(.postcard-workbench[data-postcard-solid])) {
     --lens: #100d29c9;
-    --flare: #ff327b;
-    --laser: #16faff;
     --glass-ink: #fff;
     --muted: #e2e0f8;
     --composer-accent: #ffb47e;
     --veil: linear-gradient(#0c03252b, #0c032554);
     --drop: #0303188c;
-    --shine: #ffffffab;
     --sky:
       radial-gradient(ellipse 106% 38% at 16% -10%, transparent 81%, #7223fb6b 93%, #ff2d88a8 98.3%, #ffc595 99%, transparent 99.65%),
       radial-gradient(ellipse 100% 52% at 101% 2%, transparent 64%, #7300fd91 88%, #227fffcc 96%, #40fffbbf 99%, transparent 99.8%),
@@ -247,8 +244,7 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
       radial-gradient(ellipse 66% 145% at -6% -18%, #1ce5ff69, transparent 72%),
       radial-gradient(ellipse 54% 166% at 113% 114%, #ff288568, transparent 83%),
       linear-gradient(117deg, transparent 48%, #a862ff22 66%, #ffffff15 66.35%, transparent 67%);
-    --rim: inset 0 1px 0 var(--shine), inset 1px 0 0 #62faffb3, inset -1px -1px 0 #ff74ddba, inset 0 -4px 16px #722bff24;
-    --float: -7px 7px 25px -15px #00daffbf, 11px 16px 36px -18px #ff1679ad, 0 21px 35px -14px var(--drop);
+    --float: 0 18px 40px -18px var(--drop);
   }
   :root:not(:has(.postcard-workbench[data-postcard-solid]))[data-theme="light"] {
     --lens: #ffffffd9;
@@ -256,7 +252,6 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
     --muted: #393254;
     --composer-accent: #913200;
     --veil: linear-gradient(#ffffff14, #ffffff55);
-    --shine: #fff;
     --drop: #44237343;
     --sky:
       radial-gradient(ellipse 110% 40% at 16% -10%, transparent 86%, #b577ff8f 96%, #ff5cb8b8 98.3%, #ffa566 99%, transparent 99.65%),
@@ -265,7 +260,6 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
       radial-gradient(ellipse 60% 43% at 0 47%, #a2f5ff, transparent),
       linear-gradient(145deg, #ece1ff, #fbfaff 52%, #eddcff 73%, transparent);
     --refraction: linear-gradient(126deg, #5feaff54, transparent 34%, #af70ff1a 68%, #ff46982d);
-    --rim: inset 0 2px 0 #fff, inset 1px 0 0 #00c0ff99, inset -1px -1px 0 #f044a387;
   }
   :root:not(:has(.postcard-workbench[data-postcard-solid])) body {
     background-image: var(--veil), var(--sky);
@@ -274,18 +268,17 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
   }
   :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(body > header, .collection-hero, .postcard-workbench fieldset, .postcard-preview-controls, .postcard-actions, #config, dialog) {
     background: var(--refraction), var(--lens);
-    box-shadow: var(--rim), var(--float);
+    box-shadow: var(--float);
     -webkit-backdrop-filter: blur(24px) saturate(165%);
     backdrop-filter: blur(24px) saturate(165%);
   }
   :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled, [aria-pressed="true"]) {
     border-radius: 14px;
-    background-image: linear-gradient(165deg, #fff5, transparent 52%, #d22eff1c);
-    box-shadow: var(--rim), 0 6px 14px -4px var(--drop);
+    box-shadow: 0 6px 14px -4px var(--drop);
   }
   @media (hover: hover) {
     :root:not(:has(.postcard-workbench[data-postcard-solid])) :where(main button, .button, header button):not(:disabled):hover {
-      box-shadow: var(--rim), -4px 5px 16px -5px var(--laser), 5px 6px 18px -5px var(--flare);
+      box-shadow: 0 10px 22px -6px var(--drop);
     }
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -378,7 +371,6 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
 
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
   :root:not(:has(.postcard-workbench[data-postcard-solid])) {
-    --prism: linear-gradient(102deg, #25fff6, #5a8fff 28%, #f86cff 54%, #ff4769 81%, #fff1bd);
     --ribbon: radial-gradient(ellipse 94% 84% at 83% 110%, transparent 75%, #ff5f2429 87%, #ff9dda88 88%, transparent 88.6%),
       radial-gradient(ellipse 79% 108% at -25% -55%, transparent 78%, #21ffe43d 92%, #adfffb88 92.6%, transparent 93%);
   }
@@ -387,36 +379,25 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
     background-size: 100% clamp(58rem, 110vh, 100rem);
     background-repeat: repeat-y;
   }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls) {
-    isolation: isolate;
-    position: relative;
-    background-image: var(--refraction);
-    box-shadow: var(--rim), var(--float), inset 0 0 35px #ff5f2429;
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 2px;
-    border-radius: inherit;
-    pointer-events: none;
-    background: var(--prism) 0 0 / 190% 100%;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  }
-  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) { box-shadow: 0 0 0 2px #ffffff96, -6px 7px 0 #05eff2, 7px 10px 0 #ff4769, 0 22px 34px -8px var(--drop); }
+  :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) { box-shadow: var(--float); }
   @media (prefers-reduced-motion: no-preference) {
-    :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls)::before { animation: spectral-edge 2.4s cubic-bezier(.16,.82,.26,1) both; }
     :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-art) {
-      transition: transform .5s cubic-bezier(.16,.85,.25,1.1), box-shadow .4s;
+      transition: transform .5s cubic-bezier(.16,.85,.25,1.1);
     }
     @media (hover:hover) {
       :root:not(:has(.postcard-workbench[data-postcard-solid])) :is(.collection-hero, .postcard-preview-controls):is(:hover,:focus-within) :is(.collection-art) {
         transform: perspective(55rem) translateY(-5px) rotateY(-6deg) rotateZ(-1.5deg);
-        box-shadow: 0 0 0 2px #ffffffb3, -12px 12px 0 #00f5fd, 9px 15px 0 #ff4769, 0 24px 38px -6px var(--drop);
       }
     }
   }
-  @keyframes spectral-edge { from { background-position: 0 0; } to { background-position: 100% 0; } }
+}
+
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  :root body :is(.collection-art, .studio-motion video, .collection-empty, fieldset, .postcard-preview canvas, .postcard-preview-controls, .postcard-actions, #postcard-status, dialog, kbd),
+  :root body button:not([aria-pressed="true"], [aria-selected="true"], [aria-current], .selected, .active),
+  #app-navigation button[data-close-apps] {
+    border-color: transparent;
+  }
 }
 `;
 export function html(
