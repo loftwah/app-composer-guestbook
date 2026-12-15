@@ -52,6 +52,24 @@ config?.addEventListener("submit", async (event) => {
         report(error);
     }
 });
+const pendingOnly = document.querySelector("#pending-only");
+if (pendingOnly) {
+    const cards = document.querySelectorAll("[data-review-state]");
+    const empty = document.querySelector("#nothing-pending");
+    document.querySelector("#pending-filter").hidden = false;
+    const filter = () => {
+        let visible = 0;
+        for (const card of cards) {
+            card.hidden =
+                pendingOnly.checked && card.dataset.reviewState !== "pending";
+            if (!card.hidden)
+                visible++;
+        }
+        empty.hidden = visible > 0 || !pendingOnly.checked;
+    };
+    pendingOnly.addEventListener("change", filter);
+    filter();
+}
 for (const button of document.querySelectorAll("[data-status]"))
     button.addEventListener("click", async () => {
         if (button.dataset.status === "deleted" &&
@@ -61,11 +79,19 @@ for (const button of document.querySelectorAll("[data-status]"))
             await api("/api/moderate", {
                 id: button.dataset.id,
                 status: button.dataset.status,
+                revision: Number(button.dataset.revision),
             });
             location.reload();
         }
         catch (error) {
-            report(error);
+            const message = button
+                .closest("article")
+                ?.querySelector("[data-review-result]");
+            if (message)
+                message.textContent =
+                    error instanceof Error ? error.message : String(error);
+            else
+                report(error);
         }
     });
 const upload = document.querySelector("#upload");

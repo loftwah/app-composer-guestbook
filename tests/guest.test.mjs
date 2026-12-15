@@ -205,3 +205,21 @@ test('receipt recording outage cannot change successful submission or expose dia
  const f=fixture('/guestbook');const original=globalThis.fetch;try{await f.configure();f.env.USAGE_ENDPOINT='https://counts.example.test/api/usage/guestbook';f.env.USAGE_TOKEN='b'.repeat(48);globalThis.fetch=async()=>{throw Error('private analytics diagnostic');};const response=await f.request('/api/guest-postcard',postcard());assert.equal(response.status,201);await Promise.all(f.pending);assert.equal(f.sqlite.prepare("SELECT COUNT(*) n FROM photos WHERE status='pending'").get().n,1);assert.doesNotMatch(await response.text(),/private analytics/);
  }finally{globalThis.fetch=original;f.sqlite.close();}
 });
+
+for (const base of ['', '/guestbook']) test('a stale review cannot publish or delete a postcard hidden in another tab ' + base, async () => {
+  const f = fixture(base);
+  try {
+    await f.configure();
+    const { id } = await (await f.request('/api/guest-postcard', postcard())).json();
+    const owner = { token: f.env.OWNER_API_TOKEN };
+    const moderate = (status, revision) => f.request('/api/moderate', { id, status, revision }, owner);
+    assert.equal((await moderate('hidden', 1)).status, 200);
+    assert.equal((await moderate('approved', 1)).status, 409);
+    assert.equal((await moderate('deleted', 1)).status, 409);
+    assert.equal((await f.request('/media/' + id)).status, 404);
+    assert.equal(f.objects.size, 1);
+    assert.match(await (await f.request('/owner', null, owner)).text(), /data-revision="2"/);
+    assert.equal((await moderate('approved', 2)).status, 200);
+    assert.equal((await f.request('/media/' + id)).status, 200);
+  } finally { f.sqlite.close(); }
+});
