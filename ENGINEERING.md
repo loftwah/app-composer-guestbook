@@ -1,6 +1,6 @@
 # Develop Here / there
 
-Use Node 22, pnpm 12.8.1 and the committed lockfile (`pnpm install --frozen-lockfile`). TypeScript 6.0.3, Wrangler 4.143.1 and Prettier 3.9.10 are pinned. No Bun or GitHub Actions are required.
+Use Node 26.13.1, pnpm 12.21.0 and the committed lockfile (`pnpm install --frozen-lockfile`). TypeScript 6.0.3, Wrangler 4.162.0 and Prettier 3.10.1 are pinned. No Bun or GitHub Actions are required.
 
 | Command | Purpose |
 | --- | --- |
@@ -11,7 +11,7 @@ Use Node 22, pnpm 12.8.1 and the committed lockfile (`pnpm install --frozen-lock
 | `pnpm format:check` / `pnpm format` | Check or format the explicit maintained-source/gate list in `scripts/format-source.mjs`. |
 | `pnpm test` | Behavior, moderation/privacy, source revocation and sharing regressions with fictional fixtures. |
 | `pnpm build` | Type/parity gate and a credential-free Wrangler dry run with exact identity defines. |
-| `pnpm check` | Types, generated parity, semantic lint, formatting and tests. |
+| `pnpm check` | One TypeScript pass per project checks types, generated output and unused symbols. Formatting and tests follow. |
 | `pnpm deploy` | Exact clean pushed main, full check/build, source recheck, forward DB migrations, source recheck, upload and live source/sharing verification. |
 
 `src/browser/guest-postcard.ts`, `navigation.ts` and `owner.ts` own the postcard preview/submission, reader theme/collection filtering and local owner login/settings/photo/moderation journeys. Their outputs live under `public/brand`. `src/publisher.mts` produces `src/publisher.mjs` and its declaration together. `scripts/source-map.json` explicitly maps every emitted output; checks compile in memory and never rewrite source. Edit the typed source, run `pnpm source:write`, and commit reviewed source and output together.

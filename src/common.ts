@@ -346,6 +346,10 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
   .postcard-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1fr);gap:20px 36px;align-items:start}
   .postcard-grid .postcard-preview {grid-column:2;grid-row:1/3}
   .postcard-grid summary {min-height:44px;cursor:pointer;font-weight:650;padding-block:10px}
+  .message-tools {display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 12px}
+  .message-tools button {min-height:44px;padding:8px 12px}
+  .message-tools [hidden] {display:none}
+  .message-tools #copy-status:empty {display:none}
   .postcard-grid .postcard-actions {padding:20px}
   .postcard-grid .postcard-actions h2 {font-size:1.25rem;margin:0 0 12px}
   #save-postcard {margin:12px 16px 0 0}

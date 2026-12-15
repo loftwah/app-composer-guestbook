@@ -6,8 +6,13 @@ export function postcardForm(submissionBase: string, assetBase: string, codeHint
         <fieldset>
           <legend>Guestbook entry</legend>
           <div class="postcard-grid"><div class="postcard-inputs">
-          <label>Your message<textarea id="postcard-message" name="caption" maxlength="160" rows="4" required aria-describedby="postcard-message-hint"></textarea></label>
+          <label>Your message<textarea id="postcard-message" name="caption" maxlength="160" rows="4" required aria-describedby="postcard-message-hint message-count"></textarea></label>
           <p class="small" id="postcard-message-hint">Up to 160 characters. ${ticket ? 'No links or contact details.' : 'Leave out private contact details.'}</p>
+          <div class="message-tools">
+            <span class="small" id="message-count"></span>
+            <button type="button" id="copy-message" class="secondary" hidden>Copy message</button>
+            <span id="copy-status" class="small" role="status"></span>
+          </div>
           <label>Name or alias (optional)<input name="author" maxlength="60" autocomplete="off"></label>
 
           </div>

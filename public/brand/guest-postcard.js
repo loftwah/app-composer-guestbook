@@ -41,8 +41,7 @@
     const ticket = document.querySelector('input[name="ticket"]');
     if (!context && !ticket) {
         status.textContent =
-            "Your browser could not prepare the message image. Try another browser. Nothing was sent.";
-        return;
+            "Your browser could not prepare the image. Copy your message before trying another browser. Nothing was sent.";
     }
     let busy = false, sent = false;
     const uncertain = new Map();
@@ -50,6 +49,32 @@
     if (!ticket)
         console.info("  [ postcard ]\nA familiar password joke opens the letterbox: hunter2\nGuest code → new pending postcard. Owner approval → public.\nSource: https://github.com/loftwah/app-composer-guestbook");
     const caption = form.elements.namedItem("caption");
+    const count = document.querySelector("#message-count");
+    const copy = document.querySelector("#copy-message");
+    const copied = document.querySelector("#copy-status");
+    if (copy && copied) {
+        copy.hidden = false;
+        copy.onclick = async () => {
+            const message = caption.value;
+            if (!message.trim())
+                return;
+            try {
+                await navigator.clipboard.writeText(message);
+                if (caption.value === message)
+                    copied.textContent = "Message copied.";
+            }
+            catch {
+                if (caption.value !== message)
+                    return;
+                caption.focus();
+                caption.select();
+                copied.textContent = "Use Copy to keep the selected message.";
+            }
+        };
+        caption.addEventListener("input", () => {
+            copied.textContent = "";
+        });
+    }
     const authorField = form.elements.namedItem("author");
     const resource = new URL(form.action).pathname.match(/\/r\/([a-z0-9-]{6,64})\/api\/guest-postcard$/)?.[1];
     const save = document.querySelector("#save-postcard");
@@ -74,6 +99,10 @@
         ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
         : undefined;
     function draw() {
+        if (count)
+            count.textContent = `${caption.value.length} / ${caption.maxLength}`;
+        if (copy)
+            copy.disabled = !caption.value.trim();
         if (!context)
             return;
         if (save)
@@ -136,12 +165,53 @@
         // The full alias remains accessible in the page and caption metadata, even if unusually wide in the preview.
         context.fillText(author ? "From " + author : "From a passing visitor", 92, 790, 1016);
     }
+    // Keep the original preview and download. Only shrink the copy used by
+    // code-protected submissions when the browser encodes a large PNG.
+    function uploadImage() {
+        try {
+            for (const width of [1200, 960, 720, 600, 480, 360]) {
+                let image = canvas;
+                if (width < 1200) {
+                    image = document.createElement("canvas");
+                    image.width = width;
+                    image.height = (width * 3) / 4;
+                    const brush = image.getContext("2d");
+                    if (!brush)
+                        break;
+                    brush.imageSmoothingQuality = "high";
+                    brush.drawImage(canvas, 0, 0, width, image.height);
+                }
+                const encoded = image.toDataURL("image/png");
+                const prefix = "data:image/png;base64,";
+                if (!encoded.startsWith(prefix))
+                    break;
+                const data = encoded.slice(prefix.length);
+                const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+                if (data && (data.length * 3) / 4 - padding <= 100000)
+                    return data;
+            }
+        }
+        catch {
+            // No request has started. A retry is safe.
+        }
+        return null;
+    }
     save?.addEventListener("click", () => {
         if (!caption.value.trim())
             return;
         draw();
         const link = document.createElement("a");
-        link.href = canvas.toDataURL("image/png");
+        try {
+            link.href = canvas.toDataURL("image/png");
+            if (!link.href.startsWith("data:image/png;base64,"))
+                throw Error();
+        }
+        catch {
+            if (copied)
+                copied.textContent =
+                    "The image could not be saved. You can still copy the message.";
+            return;
+        }
         link.download = "postcard.png";
         link.click();
     });
@@ -161,7 +231,7 @@
     });
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (busy || sent)
+        if (busy || sent || (!context && !ticket))
             return;
         const content = contentKey();
         if (uncertain.has(content)) {
@@ -171,6 +241,13 @@
         }
         const values = new FormData(form);
         draw();
+        const png = ticket ? undefined : uploadImage();
+        if (!ticket && !png) {
+            status.textContent =
+                "Nothing was sent. We couldn’t prepare the image. Copy your message before trying another browser.";
+            status.focus();
+            return;
+        }
         const payload = {
             caption: values.get("caption"),
             author: values.get("author"),
@@ -179,7 +256,7 @@
                 ? { ticket: ticket.value }
                 : {
                     code: values.get("code"),
-                    png: canvas.toDataURL("image/png").split(",")[1],
+                    png,
                 }),
         };
         busy = true;
@@ -256,7 +333,7 @@
         }
     });
     form.addEventListener("input", () => {
-        if (!busy) {
+        if (!busy && (context || ticket)) {
             const blocked = uncertain.has(contentKey());
             button.disabled = blocked;
             button.textContent = blocked
@@ -267,5 +344,5 @@
         }
     });
     draw();
-    button.disabled = false;
+    button.disabled = !context && !ticket;
 })();

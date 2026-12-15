@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm source:write && node scripts/run-worker.mjs dev",
-    "check": "pnpm check:types && pnpm lint && pnpm format:check && pnpm test",
+    "check": "node scripts/build-source.mjs --verify && pnpm format:check && pnpm test",
     "deploy": "node scripts/deploy.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:member-runtime": "pnpm build && node scripts/verify-member-entrypoint.mjs",

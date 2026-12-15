@@ -360,7 +360,7 @@ test('a definitive object-storage failure creates no item and cleans its generat
   } finally { f.close(); }
 });
 
-function postcardBrowser(action, fetch, ticket) {
+function postcardBrowser(action, fetch, ticket, encode = png) {
   const values = new Map(Object.entries({
     code: 'hunter2', caption: 'Controller-owned fictional postcard',
     author: 'Fictional visitor', consent: true,
@@ -382,11 +382,15 @@ function postcardBrowser(action, fetch, ticket) {
     getContext() {
       return { fillRect() {}, strokeRect() {}, fillText() {}, measureText(text) { return { width: text.length * 20 }; } };
     },
-    toDataURL() { return 'data:image/png;base64,' + png(); },
+    width: 1200, height: 900,
+    toDataURL() { return 'data:image/png;base64,' + encode(this.width, this.height); },
   };
   const requests = [];
   const browser = {
-    document: { querySelector(selector) { return { 'input[name="ticket"]': ticket, '#guest-postcard': form, '#postcard-canvas': canvas, '#postcard-status': status }[selector]; } },
+    document: { createElement(tag) {
+      assert.equal(tag, 'canvas');
+      return {...canvas, getContext() { return { drawImage(source) { assert.equal(source, canvas); } }; }};
+    }, querySelector(selector) { return { 'input[name="ticket"]': ticket, '#guest-postcard': form, '#postcard-canvas': canvas, '#postcard-status': status }[selector]; } },
     window: { addEventListener(name, listener) { windowListeners.set(name, listener); } },
     FormData: class {
       get(name) { return values.get(name) ?? null; }
@@ -665,4 +669,35 @@ for (const base of ['', '/guestbook']) test('open notes stay private, reject spa
     assert.equal(await mode(resourceA),'closed');
     assert.equal((await send(fields)).status,403);
   } finally {Date.now = now; f.close();}
+});
+
+test('the browser shrinks only oversized image uploads and leaves text invitations alone', async () => {
+  const action = 'https://guestbook.example.test/api/guest-postcard';
+  const pending = () => Response.json({id:'pending-123',status:'pending'}, {status:201});
+  const sizes = [];
+  const browser = postcardBrowser(action, pending, null, (width,height) => {
+    sizes.push([width,height]);
+    return Buffer.alloc(width > 960 ? 100001 : 100000).toString('base64');
+  });
+  await browser.submit();
+  assert.deepEqual(sizes, [[1200,900],[960,720]]);
+  assert.equal(browser.requests.length, 1);
+  assert.equal(Buffer.from(browser.requests[0].payload.png, 'base64').length, 100000);
+  assert.equal(browser.requests[0].payload.caption, browser.values.get('caption'));
+  const open = postcardBrowser(action, pending, {value:'fictional'}, () => { throw Error('no image'); });
+  await open.submit();
+  assert.equal(open.requests.length, 1);
+  assert.equal('png' in open.requests[0].payload, false);
+});
+
+test('an oversized or failed local encoding leaves a retryable draft without sending anything', async () => {
+  for (const encode of [() => {throw Error('local');}, () => Buffer.alloc(100001).toString('base64')]) {
+    const browser = postcardBrowser('https://guestbook.example.test/api/guest-postcard', () => assert.fail(), null, encode);
+    await browser.submit();
+    assert.equal(browser.requests.length, 0);
+    assert.equal(browser.button.disabled, false);
+    assert.equal(browser.leavingWarns(), true);
+    assert.match(browser.status.textContent, /Nothing was sent/);
+    assert.equal(browser.values.get('caption'), 'Controller-owned fictional postcard');
+  }
 });

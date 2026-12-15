@@ -36,6 +36,10 @@ Original editorial presentation, reviewed 14 October 2026: app-specific illustra
 
 ## Optional guest postcards
 
+Choose **Copy message** to keep the words you entered. If your browser blocks clipboard access, the form selects the text for you to copy. The name and guest code stay out of the copy.
+
+The download keeps the full 1200 × 900 image. If the code form produces a PNG over 100 KB, the browser reduces the dimensions of the upload before making one request. If the image still exceeds the limit, the message stays in the form and nothing is sent. [Open text invitations](#open-a-single-invitation-for-reviewed-text-messages) never upload the image.
+
 The owner sets `guestAccess` to `postcards` (or back to `closed`) through the existing configuration contract. Guests open `/contribute`, write up to 160 characters and an optional 60-character alias, confirm consent, and send a browser-rendered PNG postcard. This is a visual contribution with accessible caption/alias metadata, not a new message database or a verified identity. The puzzle code is intentionally public; authority comes from the narrow server route. No owner credential or guest session is issued.
 
 `POST /api/guest-postcard` accepts only code/caption/author/consent/png from the same origin, validates/sanitises the PNG (100 KB, 1200 × 900 maximum), and creates a new random pending item. The existing provider, media visibility, owner review and revocation paths apply unchanged. A guest cannot publish, modify/delete another entry, export, change settings, see pending/private media or use owner uploads. Owner closure/pause and queue/collection caps are rechecked atomically at insertion; storage failure cleans the generated object where possible and never exposes it publicly.

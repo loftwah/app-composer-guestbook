@@ -5,8 +5,8 @@ import { resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const mode = process.argv[2];
-if (!["--check", "--write", "--lint"].includes(mode))
-  throw Error("Use --check, --write or --lint.");
+if (!["--verify", "--check", "--write", "--lint"].includes(mode))
+  throw Error("Use --verify, --check, --write or --lint.");
 const destinations = JSON.parse(
   readFileSync(resolve(root, "scripts/source-map.json"), "utf8"),
 );
@@ -22,7 +22,7 @@ for (const name of [
       ts.flattenDiagnosticMessageText(config.error.messageText, "\n"),
     );
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
-  if (mode === "--lint")
+  if (mode === "--lint" || mode === "--verify")
     Object.assign(parsed.options, {
       noUnusedLocals: true,
       noUnusedParameters: true,
