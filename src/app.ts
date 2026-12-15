@@ -237,11 +237,11 @@ const app = {
             path,
           );
         const { results } = await env.DB.prepare(
-          "SELECT * FROM photos WHERE status!='deleted' ORDER BY created_at DESC LIMIT 100",
+          "SELECT * FROM photos WHERE status!='deleted' ORDER BY (status='pending') DESC, created_at DESC LIMIT 200",
         ).all();
         return html(
           String(config.title),
-          `<h1>The guestbook studio.</h1><p>Approval makes a contribution public. Hiding or deletion revokes all controlled media and Showcase paths on the next request. Downloaded copies cannot be recalled.</p><div class="row"><button id="logout" class="secondary">Sign out</button><a href="${base}/api/export">Export gallery metadata</a></div><p role="status" aria-live="polite" class="message"></p>${configForm(config)}<p>Guest postcards: ${config.guestAccess === "postcards" ? (config.submissionsPaused ? "paused" : "open, pending approval") : "closed"}. The guest code never grants owner access.</p><h2>Add a moment</h2><form id="upload"><label>Image<input type="file" name="image" accept="image/*" required></label><p class="small">Your browser removes metadata and resizes to 1200 pixels. The server independently validates a PNG up to 1 MB.</p><label>Image description<input name="caption" maxlength="160" required></label><label>Name or alias (optional)<input name="author" maxlength="60"></label><label><input name="consent" type="checkbox" required style="display:inline;width:auto"> I have permission to publish this image.</label><button>Submit for review</button></form><h2>Review contributions</h2><div class="gallery">${results.map((p: any) => `<article><img src="${base}/media/${escape(p.id)}" alt="${escape(p.caption)}" loading="lazy"><h3>${escape(p.caption)}</h3><span class="badge">${escape(p.status)}</span><div class="row">${["approved", "hidden", "rejected", "deleted"].map((status) => `<button data-id="${escape(p.id)}" data-status="${status}" class="secondary">${({ approved: "Publish", hidden: "Hide", rejected: "Reject", deleted: "Delete" } as any)[status]}</button>`).join("")}</div></article>`).join("")}</div>${client(base, "guestbook_session")}`,
+          `<h1>The guestbook studio.</h1><p>Approval makes a contribution public. Hiding or deletion revokes all controlled media and Showcase paths on the next request. Downloaded copies cannot be recalled.</p><div class="row"><button id="logout" class="secondary">Sign out</button><a href="${base}/api/export">Export gallery metadata</a></div><p role="status" aria-live="polite" class="message"></p><p><a class="button" href="#review">Review contributions (${results.filter(p => p.status === "pending").length} pending)</a></p>${configForm(config)}<p>Guest postcards: ${config.guestAccess === "postcards" ? (config.submissionsPaused ? "paused" : "open, pending approval") : "closed"}. The guest code never grants owner access.</p><h2>Add a moment</h2><form id="upload"><label>Image<input type="file" name="image" accept="image/*" required></label><p class="small">Your browser removes metadata and resizes to 1200 pixels. The server independently validates a PNG up to 1 MB.</p><label>Image description<input name="caption" maxlength="160" required></label><label>Name or alias (optional)<input name="author" maxlength="60"></label><label><input name="consent" type="checkbox" required style="display:inline;width:auto"> I have permission to publish this image.</label><button>Submit for review</button></form><h2 id="review">Review contributions</h2><p>Check the full image, message and name before publishing. Pending entries appear first.</p><div class="gallery">${results.map((p: any) => `<article><img src="${base}/media/${escape(p.id)}" alt="${escape(p.caption)}" loading="lazy" style="object-fit:contain;height:auto"><h3>${escape(p.caption)}</h3><p>${escape(p.author || "No name supplied")}${p.synthetic ? " · Fictional demonstration" : ""}</p><span class="badge">${escape(p.status)}</span><div class="row">${["approved", "hidden", "rejected", "deleted"].map((status) => `<button data-id="${escape(p.id)}" data-status="${status}" class="secondary">${({ approved: "Publish", hidden: "Hide", rejected: "Reject", deleted: "Delete" } as any)[status]}</button>`).join("")}</div></article>`).join("")}</div>${client(base, "guestbook_session")}`,
           base,
           "guestbook",
           String(config.theme),
@@ -255,7 +255,7 @@ const app = {
         return html(
           String(config.title),
           `<a href="${base || '/'}">Back to the guestbook</a>${open
-            ? postcardForm(base, base, 'An old internet password joke. The browser console has a clue.')
+            ? postcardForm(base, base, '<details><summary>Show the public guest code</summary><p>Enter <strong>hunter2</strong> above.</p></details>', '', true)
             : '<h1>Leave a message.</h1><p>Guest postcards are closed for now. You can still browse the approved collection.</p>'}`,
           base, 'guestbook', String(config.theme), 'Leave a message for the owner to review.', env.PUBLIC_ORIGIN, path,
         );
@@ -306,10 +306,10 @@ const app = {
         const heroActions = examplesOnly && postcardsOpen
           ? `<a class="button" href="${base}/contribute">Leave a message</a><a href="#collection">See examples</a>`
           : published
-          ? `<a class="button" href="#collection">Explore the moments</a>${postcardsOpen ? `<a href="${base}/contribute">Know the guest code? Leave a message</a>` : `<a href="${base}/owner">Owner studio</a>`}`
+          ? `<a class="button" href="#collection">Explore the moments</a>${postcardsOpen ? `<a href="${base}/contribute">Leave a message or photo</a>` : `<a href="${base}/owner">Owner studio</a>`}`
           : `<a class="button" href="${postcardsOpen ? `${base}/contribute` : `${base}/owner`}">${postcardsOpen ? "Leave the first message" : "Open the owner studio"}</a>${postcardsOpen ? `<a href="${base}/owner">Owner studio</a>` : ""}`;
         const collectionNote = examplesOnly && postcardsOpen
-          ? "Use a guest code to send a message for review. You can also save your text as an image without sending it."
+          ? "Add a photo to your message or just write a note. The owner reviews each postcard before it appears here."
           : published
           ? "Contributions are reviewed before they become public."
           : postcardsOpen

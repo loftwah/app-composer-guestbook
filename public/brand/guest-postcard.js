@@ -76,6 +76,68 @@
         });
     }
     const authorField = form.elements.namedItem("author");
+    const picker = document.querySelector("#photo-picker");
+    const file = document.querySelector("#photo-file");
+    const remove = document.querySelector("#photo-remove");
+    const photoStatus = document.querySelector("#photo-status");
+    let photo;
+    let preparing = false;
+    if (!ticket &&
+        context &&
+        picker &&
+        file &&
+        remove &&
+        photoStatus &&
+        typeof createImageBitmap === "function") {
+        picker.hidden = false;
+        const reset = (clearFile = true) => {
+            photo?.close();
+            photo = undefined;
+            if (clearFile)
+                file.value = "";
+            remove.hidden = true;
+            photoStatus.textContent = "";
+            const consent = form.querySelector('input[name="consent"]');
+            if (consent)
+                consent.checked = false;
+            form.dispatchEvent(new Event("input"));
+        };
+        remove.onclick = () => {
+            reset();
+            file.focus();
+        };
+        file.onchange = async () => {
+            const picked = file.files?.[0];
+            reset(false);
+            if (!picked)
+                return;
+            preparing = true;
+            file.disabled = button.disabled = true;
+            photoStatus.textContent = "Preparing your photo…";
+            try {
+                if (!["image/jpeg", "image/png", "image/webp"].includes(picked.type) ||
+                    picked.size > 10000000)
+                    throw Error();
+                photo = await createImageBitmap(picked);
+                if (!photo.width || !photo.height)
+                    throw Error();
+                remove.hidden = false;
+                if (preview)
+                    preview.open = true;
+                photoStatus.textContent =
+                    "Photo added. Check the preview before sending.";
+            }
+            catch {
+                reset();
+                photoStatus.textContent =
+                    "Photo not added. Choose a JPEG, PNG or WebP up to 10 MB.";
+            }
+            finally {
+                preparing = file.disabled = false;
+                form.dispatchEvent(new Event("input"));
+            }
+        };
+    }
     const resource = new URL(form.action).pathname.match(/\/r\/([a-z0-9-]{6,64})\/api\/guest-postcard$/)?.[1];
     const save = document.querySelector("#save-postcard");
     const contentKey = () => JSON.stringify([
@@ -106,7 +168,7 @@
         if (!context)
             return;
         if (save)
-            save.disabled = !caption.value.trim();
+            save.disabled = preparing || !caption.value.trim();
         const message = caption.value.trim().replace(/\s+/gu, " ") ||
             "A little piece of your day…";
         const author = authorField.value.trim();
@@ -128,7 +190,16 @@
             context.fillRect(847, 130 + i * 20, 146, 3);
         context.fillStyle = "#20241e";
         context.font = "40px system-ui";
-        const maxWidth = 1016;
+        if (photo) {
+            const ratio = Math.min(490 / photo.width, 535 / photo.height);
+            const w = photo.width * ratio, h = photo.height * ratio;
+            context.fillStyle = "#fff";
+            context.fillRect(848 - w / 2 - 12, 472 - h / 2 - 12, w + 24, h + 24);
+            context.drawImage(photo, 848 - w / 2, 472 - h / 2, w, h);
+            context.fillStyle = "#20241e";
+            context.font = "32px system-ui";
+        }
+        const maxWidth = photo ? 470 : 1016;
         const lines = [];
         let line = "";
         for (const word of message.split(" ")) {
@@ -158,6 +229,8 @@
         }
         lines.push(line);
         const leading = Math.min(62, 470 / Math.max(1, lines.length - 1));
+        if (photo && leading < 38)
+            context.font = Math.floor(leading * 0.83) + "px system-ui";
         lines.forEach((text, index) => {
             context.fillText(text, 92, 250 + index * leading, maxWidth);
         });
@@ -169,7 +242,15 @@
     // code-protected submissions when the browser encodes a large PNG.
     function uploadImage() {
         try {
-            for (const width of [1200, 960, 720, 600, 480, 360]) {
+            for (const width of [
+                1200,
+                960,
+                720,
+                600,
+                480,
+                360,
+                ...(photo ? [300, 240, 196] : []),
+            ]) {
                 let image = canvas;
                 if (width < 1200) {
                     image = document.createElement("canvas");
@@ -231,7 +312,7 @@
     });
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (busy || sent || (!context && !ticket))
+        if (preparing || busy || sent || (!context && !ticket))
             return;
         const content = contentKey();
         if (uncertain.has(content)) {
@@ -335,7 +416,7 @@
     form.addEventListener("input", () => {
         if (!busy && (context || ticket)) {
             const blocked = uncertain.has(contentKey());
-            button.disabled = blocked;
+            button.disabled = preparing || blocked;
             button.textContent = blocked
                 ? "Check with owner before resending"
                 : "Send for approval";

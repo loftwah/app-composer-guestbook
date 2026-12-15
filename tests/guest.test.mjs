@@ -134,7 +134,7 @@ test('storage failures are redacted, private and retryable with retained input; 
 test('public discovery and contribution form respect owner activation and pause, never contain owner credentials',async()=>{
   const f=fixture('/guestbook');try{
     assert.doesNotMatch(await(await f.request('/contribute')).text(),/id="guest-postcard"/);
-    await f.configure();const page=await(await f.request('/contribute')).text();assert.match(page,/action="\/guestbook\/api\/guest-postcard"/);assert.match(page,/brand\/guest-postcard.js/);assert.doesNotMatch(page,/fictional-private-owner-key/);
+    await f.configure();const page=await(await f.request('/contribute')).text();assert.match(page,/action="\/guestbook\/api\/guest-postcard"/);assert.match(page,/id="photo-file"/);assert.match(page,/Show the public guest code/);assert.match(page,/brand\/guest-postcard.js/);assert.doesNotMatch(page,/fictional-private-owner-key/);
     const home=await(await f.request('/')).text();assert.match(home,/hunter2/);assert.match(home,/href="\/guestbook\/contribute"/);
     await f.request('/api/pause',{paused:true},{token:f.env.OWNER_API_TOKEN});assert.doesNotMatch(await(await f.request('/contribute')).text(),/id="guest-postcard"/);assert.equal((await f.request('/api/guest-postcard',postcard())).status,403);
   }finally{f.sqlite.close();}
@@ -156,7 +156,7 @@ test('an empty collection states the truth, hides search and offers only the act
     }
     const published=await(await f.request('/')).text();
     assert.match(published,/href="#collection">Explore the moments<\/a>/);
-    assert.match(published,/href="\/guestbook\/contribute">Know the guest code\? Leave a message<\/a>/);
+    assert.match(published,/href="\/guestbook\/contribute">Leave a message or photo<\/a>/);
     assert.match(published,/id="gallery-search"/);
     assert.match(published,/Contributions are reviewed before they become public\./);
     assert.doesNotMatch(published,/No published moments yet|Leave the first message/);
