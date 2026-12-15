@@ -27,6 +27,8 @@ const files = [
   "tests/deploy-source.test.mjs",
   "tests/deployment-config.test.mjs",
   "scripts/run-worker.mjs",
+  "cloudflare.config.ts",
+  "wrangler.config.ts",
   "scripts/verify-member-entrypoint.mjs",
   "scripts/build-source.mjs",
   "scripts/format-source.mjs",

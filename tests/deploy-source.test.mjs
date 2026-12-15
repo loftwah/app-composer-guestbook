@@ -48,9 +48,11 @@ function releaseFixture(action, initialAction = "") {
     );
     writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
     writeFileSync(join(workspace, ".gitignore"), "dist/\n.release/\n");
+    writeFileSync(join(workspace, "cloudflare.config.ts"), "// Fixture only.");
+    writeFileSync(join(workspace, "wrangler.config.ts"), "// Fixture only.");
     writeFileSync(
       join(workspace, "wrangler.jsonc"),
-      '{"name":"fictional-state","main":"worker.ts","assets":{"directory":"public"}}',
+      '{"account_id":"00000000000000000000000000000000","d1_databases":[{"binding":"DB","database_name":"composer-guestbook","database_id":"00000000-0000-4000-8000-000000000000","migrations_dir":"migrations"}],"name":"fictional-state","main":"worker.ts","assets":{"directory":"public"}}',
     );
     writeFileSync(
       join(workspace, "worker.ts"),
@@ -83,6 +85,8 @@ if(process.argv[2]==='check') { console.log('fixture:check'); process.exit(0); }
 if(process.argv[2]==='build:worker') {
   console.log('fixture:build');
   if(action==='source') appendFileSync('worker.ts','// Changed during build.\\n');
+  if(action==='hidden-cf') { git(['update-index','--assume-unchanged','cloudflare.config.ts']); appendFileSync('cloudflare.config.ts',' '); }
+  if(action==='hidden-bundler') { git(['update-index','--assume-unchanged','wrangler.config.ts']); appendFileSync('wrangler.config.ts',' '); }
   if(action==='hidden-target') { git(['update-index','--assume-unchanged','wrangler.jsonc']); appendFileSync('wrangler.jsonc',' '); }
   if(action==='hidden-asset') { git(['update-index','--assume-unchanged','public/example.json']); appendFileSync('public/example.json',' '); }
   if(action==='skip-asset') { git(['update-index','--skip-worktree','public/example.json']); appendFileSync('public/example.json',' '); }
@@ -93,7 +97,7 @@ if(process.argv[2]==='build:worker') {
   process.exit(0);
 }
 const args=process.argv.slice(2);
-if(args.slice(0,4).join(' ')==='wrangler d1 migrations apply') {
+if(args.slice(0,4).join(' ')==='cf d1 migrations apply') {
   writeFileSync(process.env.RELEASE_FIXTURE_MIGRATION_MARKER,JSON.stringify(args));
   console.log('fixture:migrate');
   if(action==='migration-fails') { console.error('FICTIONAL_MIGRATION_FAILURE'); process.exit(23); }
@@ -102,8 +106,8 @@ if(args.slice(0,4).join(' ')==='wrangler d1 migrations apply') {
   if(action==='migration-origin') git(['update-ref','refs/remotes/origin/main',process.env.RELEASE_FIXTURE_BASE]);
   process.exit(0);
 }
-if(args.slice(0,2).join(' ')==='wrangler deploy') {
-  writeFileSync(process.env.RELEASE_FIXTURE_MARKER,JSON.stringify(args));
+if(args.slice(0,2).join(' ')==='cf deploy') {
+  writeFileSync(process.env.RELEASE_FIXTURE_MARKER,JSON.stringify({args,sha:process.env.GUESTBOOK_REVIEWED_SHA,account:process.env.CLOUDFLARE_ACCOUNT_ID}));
   console.error('FICTIONAL_UPLOAD_BOUNDARY');
   process.exit(19);
 }
@@ -150,6 +154,8 @@ throw Error('Unexpected fictional command');
 for (const action of [
   "source",
   "hidden-target",
+  "hidden-cf",
+  "hidden-bundler",
   "hidden-asset",
   "skip-asset",
   "head",
@@ -181,15 +187,15 @@ test("release refuses initially hidden source before verification or provider up
 });
 
 const migrationArgs = [
-  "wrangler",
+  "cf",
   "d1",
   "migrations",
   "apply",
-  "DB",
-  "--remote",
-  "--config",
-  "wrangler.jsonc",
-  "--env=",
+  "00000000-0000-4000-8000-000000000000",
+  "--dir",
+  "migrations",
+  "--mode",
+  "production",
 ];
 
 test("failed forward migration prevents provider upload", () => {
@@ -220,15 +226,9 @@ test("unchanged reviewed source reaches only the fictional upload boundary with 
   assert.match(result.stderr, /FICTIONAL_UPLOAD_BOUNDARY/);
   assert.match(result.stdout, /fixture:check\nfixture:build\nfixture:migrate/);
   assert.deepEqual(result.migrated, migrationArgs);
-  assert.deepEqual(result.uploaded, [
-    "wrangler",
-    "deploy",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
-    "--define",
-    "BUILD_SHA:" + JSON.stringify(result.sha),
-    "--define",
-    'MANIFEST:{"id":"fictional-guestbook","contract":1}',
-  ]);
+  assert.deepEqual(result.uploaded, {
+    args: ["cf", "deploy", "--no-provision", "--mode", "production"],
+    sha: result.sha,
+    account: "00000000000000000000000000000000",
+  });
 });

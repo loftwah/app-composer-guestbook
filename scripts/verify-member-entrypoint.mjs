@@ -64,7 +64,9 @@ try {
         {
           name: "guestbook",
           modules: true,
-          scriptPath: resolve("dist/worker.js"),
+          scriptPath: resolve(
+            ".cloudflare/output/v1/workers/default/bundle/worker.js",
+          ),
           compatibilityDate: "2026-10-13",
           compatibilityFlags: ["nodejs_compat"],
           bindings: {

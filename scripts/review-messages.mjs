@@ -17,6 +17,6 @@ const sql = `SELECT i.created_at AS received, i.status, i.id LIKE 'note-%' AS op
   WHERE r.id='${resource}' AND r.active_revision=${revision} AND i.synthetic=0 AND
   ${pending ? "i.status='pending'" : "i.status!='deleted' AND (i.status='pending' OR i.created_at >= datetime('now','-3 days'))"}
   ORDER BY i.created_at DESC LIMIT ${pending ? 16 : 200}`;
-const result = JSON.parse(execFileSync("pnpm", ["wrangler","d1","execute","DB","--remote","--env=","--command",sql,"--json"],{cwd,encoding:"utf8"}));
+const result = JSON.parse(execFileSync("pnpm", ["wrangler","d1","execute","DB","--remote","--config","wrangler.jsonc","--env=","--command",sql,"--json"],{cwd,encoding:"utf8"}));
 if (!result[0]?.success || !Array.isArray(result[0].results)) throw Error("Review query failed.");
 console.log(JSON.stringify({resource,revision,entries:result[0].results}));

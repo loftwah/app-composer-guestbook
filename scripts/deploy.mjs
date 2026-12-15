@@ -20,6 +20,20 @@ const sha = git(["rev-parse", "HEAD"]);
 const root = realpathSync(".");
 const remote = git(["remote", "get-url", "origin"]);
 const targetConfig = readFileSync("wrangler.jsonc");
+const { account_id: accountId, d1_databases: databases } =
+  JSON.parse(targetConfig);
+const [db] = databases;
+if (
+  databases.length !== 1 ||
+  db.binding !== "DB" ||
+  db.database_name !== "composer-guestbook" ||
+  !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(db.database_id) ||
+  db.migrations_dir !== "migrations" ||
+  !/^[a-f0-9]{32}$/.test(accountId) ||
+  (process.env.CLOUDFLARE_ACCOUNT_ID &&
+    process.env.CLOUDFLARE_ACCOUNT_ID !== accountId)
+)
+  throw Error("Check the reviewed Guestbook account and D1 target.");
 const objectFormat = git(["rev-parse", "--show-object-format"]);
 const files = git(["ls-tree", "-r", "-z", sha])
   .split("\0")
@@ -86,7 +100,14 @@ function run(name, args) {
     name,
     () =>
       new Promise((resolve, reject) => {
-        const child = spawn("pnpm", args, { stdio: "inherit" });
+        const child = spawn("pnpm", args, {
+          stdio: "inherit",
+          env: {
+            ...process.env,
+            CLOUDFLARE_ACCOUNT_ID: accountId,
+            GUESTBOOK_REVIEWED_SHA: sha,
+          },
+        });
         child.once("error", reject);
         child.once("close", (code, signal) =>
           code === 0
@@ -111,29 +132,26 @@ try {
   await stage("source before migration", unchanged);
   // Apply only this reviewed app's forward migrations to the explicit root DB.
   // A failed migration aborts here; source changes during it must stop upload too.
+  // cf takes an ID and defaults to remote access. Keep the production
+  // command here, separate from all local development and tests.
   await run("forward D1 migrations", [
-    "wrangler",
+    "cf",
     "d1",
     "migrations",
     "apply",
-    "DB",
-    "--remote",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
+    db.database_id,
+    "--dir",
+    db.migrations_dir,
+    "--mode",
+    "production",
   ]);
   await stage("source before upload", unchanged);
   await run("production upload", [
-    "wrangler",
+    "cf",
     "deploy",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
-    "--define",
-    "BUILD_SHA:" + JSON.stringify(sha),
-    "--define",
-    "MANIFEST:" +
-      JSON.stringify(JSON.parse(readFileSync("app.manifest.json", "utf8"))),
+    "--no-provision",
+    "--mode",
+    "production",
   ]);
   uploaded = true;
   await stage("exact live source", async () => {

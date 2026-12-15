@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm source:write && node scripts/run-worker.mjs dev",
+    "dev": "pnpm source:write && node scripts/run-worker.mjs",
     "check": "node scripts/build-source.mjs --verify && pnpm format:check && pnpm test",
     "deploy": "node scripts/deploy.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
@@ -15,15 +15,16 @@
     "lint": "node scripts/build-source.mjs --lint",
     "format:check": "node scripts/format-source.mjs --check",
     "format": "node scripts/format-source.mjs --write",
-    "build": "pnpm check:types && pnpm build:worker",
+    "build": "pnpm check:types && cf build --mode production",
     "release:watchdog": "node scripts/release-watchdog.mjs",
-    "build:worker": "node scripts/run-worker.mjs build"
+    "build:worker": "cf deploy --mode production --no-provision --dry-run"
   },
   "devDependencies": {
-    "wrangler": "4.162.0",
-    "typescript": "6.0.3",
     "@cloudflare/workers-types": "5.20261115.1",
-    "prettier": "3.10.1"
+    "cf": "1.1.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "wrangler": "4.164.0"
   },
   "packageManager": "pnpm@12.21.0",
   "engines": {

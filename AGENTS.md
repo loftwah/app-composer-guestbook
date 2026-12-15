@@ -17,6 +17,6 @@ Apply Woodhouse’s minimum public product/repository standard recorded in its #
 | Visitor postcards and owner review | Check `src/app.ts`, `src/guest.ts` and `tests/guest.test.mjs` with fictional cards. Confirm private media stays private through pending, approval and withdrawal. |
 | Invitations | Check `src/resource-public.ts` and `tests/resources.test.mjs`. Keep text-only invitations separate from guest code postcards. |
 | Browser controls | Edit `src/browser` and run `pnpm source:write`. Check the generated files with their source. |
-| Release | Verify the Worker, D1 and R2 in `wrangler.jsonc`. Use `pnpm run deploy` from clean pushed main. Check standalone and Composer build identities separately. |
+| Release | Verify the Worker, D1 and R2 against `wrangler.jsonc` in both cf modes using [local checks](ENGINEERING.md#check-the-worker-locally). Keep remote migrations inside the release guard. Use `pnpm run deploy` from clean pushed main. Check standalone and Composer build identities separately. |
 
 Recheck current source when observations change. Keep publication and privacy requirements in force. Record remaining decisions and evidence in the owning issue.

@@ -3,11 +3,71 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/app.ts";
+import cf from "../cloudflare.config.ts";
 
 const config = JSON.parse(
   readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"),
 );
 const source = "d".repeat(40);
+
+test("cf preserves the exact reviewed storage, identity, domain, assets and schedule", () => {
+  const { accountId, worker } = cf({ mode: "production" });
+  assert.equal(accountId, config.account_id);
+  const [db] = config.d1_databases,
+    [bucket] = config.r2_buckets;
+  assert.equal(worker.name, config.name);
+  assert.equal(worker.entrypoint, config.main);
+  assert.equal(worker.compatibilityDate, config.compatibility_date);
+  assert.deepEqual(worker.compatibilityFlags, config.compatibility_flags);
+  assert.equal(worker.workersDev, config.workers_dev);
+  assert.equal(worker.previewUrls, config.preview_urls);
+  assert.deepEqual(worker.assets, {
+    runWorkerFirst: config.assets.run_worker_first,
+  });
+  assert.deepEqual(worker.observability, {
+    enabled: config.observability.enabled,
+    headSamplingRate: config.observability.head_sampling_rate,
+  });
+  assert.deepEqual(
+    worker.domains,
+    config.routes.map((r) => r.pattern),
+  );
+  assert.deepEqual(
+    worker.triggers,
+    config.triggers.crons.map((schedule) => ({ type: "scheduled", schedule })),
+  );
+  assert.deepEqual(worker.env, {
+    ...Object.fromEntries(
+      Object.entries(config.vars).map(([key, value]) => [
+        key,
+        { type: "text", value },
+      ]),
+    ),
+    [db.binding]: { type: "d1", id: db.database_id, name: db.database_name },
+    [bucket.binding]: { type: "r2", name: bucket.bucket_name },
+    [config.assets.binding]: { type: "assets" },
+  });
+});
+
+test("cf rejects missing or unknown modes and keeps preview detached", () => {
+  for (const mode of [undefined, "staging", "prod"])
+    assert.throws(() => cf({ mode }), /Choose --mode/);
+  const { worker } = cf({ mode: "preview" });
+  assert.equal(worker.name, config.name + "-preview");
+  assert.equal(worker.workersDev, false);
+  assert.equal(worker.previewUrls, false);
+  assert.equal(worker.triggers, undefined);
+  assert.equal(worker.domains, undefined);
+  assert.deepEqual(worker.env, {
+    ...Object.fromEntries(
+      Object.keys(config.env.preview.vars).map((key) => [
+        key,
+        { type: "text", value: "" },
+      ]),
+    ),
+    ASSETS: { type: "assets" },
+  });
+});
 
 test("production resource identity is explicit; preview has no production resources", () => {
   assert.match(config.vars.RESOURCE_ACCOUNT_ID, /^[a-f0-9]{32}$/);
