@@ -15,7 +15,9 @@
     "lint": "node scripts/build-source.mjs --lint",
     "format:check": "node scripts/format-source.mjs --check",
     "format": "node scripts/format-source.mjs --write",
-    "build": "pnpm check:types && node scripts/run-worker.mjs build"
+    "build": "pnpm check:types && pnpm build:worker",
+    "release:watchdog": "node scripts/release-watchdog.mjs",
+    "build:worker": "node scripts/run-worker.mjs build"
   },
   "devDependencies": {
     "wrangler": "4.162.0",

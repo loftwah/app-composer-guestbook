@@ -1,5 +1,9 @@
 import { verifySharing } from "./verify-sharing.mjs";
-import { execFileSync } from "node:child_process";
+import {
+  createGitHubAdapter,
+  createReleaseRun,
+} from "../lib/delivery/release-timing.mjs";
+import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -61,15 +65,53 @@ const unchanged = () => {
     );
   }
 };
-unchanged();
-execFileSync("pnpm", ["check"], { stdio: "inherit" });
-execFileSync("pnpm", ["build"], { stdio: "inherit" });
-unchanged();
-// Apply only this reviewed app's forward migrations to the explicit root DB.
-// A failed migration aborts here; source changes during it must stop upload too.
-execFileSync(
-  "pnpm",
-  [
+const repo = "loftwah/app-composer-guestbook";
+const origin = "https://guestbook.loftwah.com";
+const release = createReleaseRun({
+  repo,
+  project: "guestbook",
+  sha,
+  kind: "worker-d1-r2",
+  releasePath: "scripts/deploy.mjs",
+  github: createGitHubAdapter({ repo }),
+  firstEditAt: process.env.GUESTBOOK_FIRST_EDIT_AT,
+});
+let phase = "reviewed source";
+const stage = (name, work) => {
+  phase = name;
+  return release.stage(name, work);
+};
+function run(name, args) {
+  return stage(
+    name,
+    () =>
+      new Promise((resolve, reject) => {
+        const child = spawn("pnpm", args, { stdio: "inherit" });
+        child.once("error", reject);
+        child.once("close", (code, signal) =>
+          code === 0
+            ? resolve()
+            : reject(new Error(name + " failed (" + (signal || code) + ")")),
+        );
+      }),
+  );
+}
+let uploaded = false;
+try {
+  const retry = await release.flushPending();
+  if (retry.remaining)
+    console.error(
+      "Delivery SLA alert pending. Retry with pnpm release:watchdog --retry-pending.",
+    );
+  await stage("reviewed source", unchanged);
+  await run("qualification", ["check"]);
+  // The full check already enforced generated source parity and types.
+  await stage("source before build", unchanged);
+  await run("Worker dry run", ["build:worker"]);
+  await stage("source before migration", unchanged);
+  // Apply only this reviewed app's forward migrations to the explicit root DB.
+  // A failed migration aborts here; source changes during it must stop upload too.
+  await run("forward D1 migrations", [
     "wrangler",
     "d1",
     "migrations",
@@ -79,13 +121,9 @@ execFileSync(
     "--config",
     "wrangler.jsonc",
     "--env=",
-  ],
-  { stdio: "inherit" },
-);
-unchanged();
-execFileSync(
-  "pnpm",
-  [
+  ]);
+  await stage("source before upload", unchanged);
+  await run("production upload", [
     "wrangler",
     "deploy",
     "--config",
@@ -96,37 +134,56 @@ execFileSync(
     "--define",
     "MANIFEST:" +
       JSON.stringify(JSON.parse(readFileSync("app.manifest.json", "utf8"))),
-  ],
-  { stdio: "inherit" },
-);
-
-let verified = false;
-for (let attempt = 0; attempt < 12; attempt++) {
-  try {
-    const response = await fetch("https://guestbook.loftwah.com/build.json", {
-      headers: { "User-Agent": "Mozilla/5.0 (AppComposer verification)" },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (response.ok && (await response.json()).revision === sha) {
-      verified = true;
-      break;
+  ]);
+  uploaded = true;
+  await stage("exact live source", async () => {
+    let verified = false;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      try {
+        const response = await fetch(
+          "https://guestbook.loftwah.com/build.json",
+          {
+            cache: "no-store",
+            headers: { "User-Agent": "Mozilla/5.0 (AppComposer verification)" },
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        if (response.ok && (await response.json()).revision === sha) {
+          verified = true;
+          break;
+        }
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 1500));
     }
-  } catch {}
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (!verified) throw new Error("Live source identity did not converge");
+  });
+  await stage("live sharing assets", async () => {
+    // Assets can briefly 404 while a new deployment propagates to the edge. Retry the
+    // sharing probe so a slow asset upload cannot look like a broken social card.
+    let sharingVerified = false;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      try {
+        await verifySharing("https://guestbook.loftwah.com");
+        sharingVerified = true;
+        break;
+      } catch (error) {
+        if (attempt === 7) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+    }
+    if (!sharingVerified) throw new Error("Live sharing card did not converge");
+  });
+  const receipt = await release.finish({ target: origin, liveRevision: sha });
+  console.log(
+    "Verified live guestbook " + sha,
+    receipt.status,
+    receipt.totalMs + "ms",
+    receipt.runId,
+  );
+} catch (error) {
+  // Keep provider diagnostics and guest data out of the receipt and issue.
+  await release.fail(new Error("Failed stage: " + phase), {
+    target: uploaded ? origin : null,
+  });
+  throw error;
 }
-if (!verified) throw new Error("Live source identity did not converge");
-// Assets can briefly 404 while a new deployment propagates to the edge. Retry the
-// sharing probe so a slow asset upload cannot look like a broken social card.
-let sharingVerified = false;
-for (let attempt = 0; attempt < 8; attempt++) {
-  try {
-    await verifySharing("https://guestbook.loftwah.com");
-    sharingVerified = true;
-    break;
-  } catch (error) {
-    if (attempt === 7) throw error;
-  }
-  await new Promise((resolve) => setTimeout(resolve, 2500));
-}
-if (!sharingVerified) throw new Error("Live sharing card did not converge");
-console.log("Verified live guestbook " + sha);

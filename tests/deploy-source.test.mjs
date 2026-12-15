@@ -21,6 +21,8 @@ function releaseFixture(action, initialAction = "") {
   const migrationMarker = join(root, "migrated.json");
   mkdirSync(workspace);
   mkdirSync(bin);
+  mkdirSync(join(workspace, "scripts"));
+  mkdirSync(join(workspace, "lib/delivery"), { recursive: true });
   const git = (args) =>
     execFileSync("git", args, {
       cwd: workspace,
@@ -29,11 +31,15 @@ function releaseFixture(action, initialAction = "") {
     }).trim();
   try {
     copyFileSync(
+      new URL("../lib/delivery/release-timing.mjs", import.meta.url),
+      join(workspace, "lib/delivery/release-timing.mjs"),
+    );
+    copyFileSync(
       new URL("../scripts/deploy.mjs", import.meta.url),
-      join(workspace, "deploy.mjs"),
+      join(workspace, "scripts/deploy.mjs"),
     );
     writeFileSync(
-      join(workspace, "verify-sharing.mjs"),
+      join(workspace, "scripts/verify-sharing.mjs"),
       'export async function verifySharing() { throw Error("Fictional upload must stop first"); };',
     );
     writeFileSync(
@@ -41,7 +47,7 @@ function releaseFixture(action, initialAction = "") {
       '{"id":"fictional-guestbook","contract":1}',
     );
     writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
-    writeFileSync(join(workspace, ".gitignore"), "dist/\n");
+    writeFileSync(join(workspace, ".gitignore"), "dist/\n.release/\n");
     writeFileSync(
       join(workspace, "wrangler.jsonc"),
       '{"name":"fictional-state","main":"worker.ts","assets":{"directory":"public"}}',
@@ -74,7 +80,7 @@ import {appendFileSync,writeFileSync} from 'node:fs';
 const git=args=>execFileSync('git',args,{stdio:'ignore'});
 const action=process.env.RELEASE_FIXTURE_ACTION;
 if(process.argv[2]==='check') { console.log('fixture:check'); process.exit(0); }
-if(process.argv[2]==='build') {
+if(process.argv[2]==='build:worker') {
   console.log('fixture:build');
   if(action==='source') appendFileSync('worker.ts','// Changed during build.\\n');
   if(action==='hidden-target') { git(['update-index','--assume-unchanged','wrangler.jsonc']); appendFileSync('wrangler.jsonc',' '); }
@@ -112,7 +118,7 @@ throw Error('Unexpected fictional command');
         "// Initially hidden edit.\n",
       );
     }
-    const result = spawnSync(process.execPath, ["deploy.mjs"], {
+    const result = spawnSync(process.execPath, ["scripts/deploy.mjs"], {
       cwd: workspace,
       env: {
         PATH: bin + ":" + process.env.PATH,
