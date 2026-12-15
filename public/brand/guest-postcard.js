@@ -4,6 +4,9 @@
     const form = document.querySelector("#guest-postcard");
     if (!form)
         return;
+    const preview = document.querySelector("#postcard-preview");
+    if (preview && window.matchMedia("(min-width: 821px)").matches)
+        preview.open = true;
     const appearance = document.querySelector("[data-postcard-solid]");
     const workbench = appearance?.closest(".postcard-workbench");
     if (appearance && workbench) {
@@ -35,15 +38,17 @@
     const fieldset = form.querySelector("fieldset");
     const button = form.querySelector('button[type="submit"]');
     const context = canvas.getContext("2d");
-    if (!context) {
+    const ticket = document.querySelector('input[name="ticket"]');
+    if (!context && !ticket) {
         status.textContent =
-            "Your browser could not prepare a postcard. Try another browser; nothing was sent.";
+            "Your browser could not prepare the message image. Try another browser. Nothing was sent.";
         return;
     }
     let busy = false, sent = false;
     const uncertain = new Map();
-    const uncertainMessages = () => [...uncertain.values()].join(" Earlier postcard: ");
-    console.info("  [ postcard ]\nA familiar password joke opens the letterbox: hunter2\nGuest code → new pending postcard. Owner approval → public.\nSource: https://github.com/loftwah/app-composer-guestbook");
+    const uncertainMessages = () => [...uncertain.values()].join(" Earlier message: ");
+    if (!ticket)
+        console.info("  [ postcard ]\nA familiar password joke opens the letterbox: hunter2\nGuest code → new pending postcard. Owner approval → public.\nSource: https://github.com/loftwah/app-composer-guestbook");
     const caption = form.elements.namedItem("caption");
     const authorField = form.elements.namedItem("author");
     const resource = new URL(form.action).pathname.match(/\/r\/([a-z0-9-]{6,64})\/api\/guest-postcard$/)?.[1];
@@ -167,15 +172,19 @@
         const values = new FormData(form);
         draw();
         const payload = {
-            code: values.get("code"),
             caption: values.get("caption"),
             author: values.get("author"),
             consent: values.has("consent"),
-            png: canvas.toDataURL("image/png").split(",")[1],
+            ...(ticket
+                ? { ticket: ticket.value }
+                : {
+                    code: values.get("code"),
+                    png: canvas.toDataURL("image/png").split(",")[1],
+                }),
         };
         busy = true;
         fieldset.disabled = true;
-        button.textContent = "Sending postcard…";
+        button.textContent = "Sending message…";
         status.textContent = "Sending privately for owner review…";
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 20000);
@@ -195,7 +204,7 @@
                 : reply.resource === undefined;
             const message = typeof reply.message === "string" && reply.message.length <= 1000
                 ? reply.message
-                : "The response did not confirm whether your postcard arrived. It may already be waiting for review.";
+                : "The response did not confirm whether your message arrived. It may already be waiting for review.";
             if (reply.outcome === "unknown") {
                 unknown(content, message, sameResource && identifier(reply.id) ? reply.id : undefined);
                 status.focus();
@@ -206,6 +215,7 @@
                 response.status < 500 &&
                 typeof reply.error === "string") {
                 status.textContent = reply.error;
+                status.focus();
                 button.textContent = "Send for approval";
                 return;
             }
@@ -219,16 +229,23 @@
             status.textContent =
                 typeof reply.message === "string"
                     ? reply.message
-                    : "Your postcard is waiting for owner review.";
+                    : "Your message is waiting for owner review.";
             if (uncertain.size > 0)
-                status.textContent += " Earlier postcard: " + uncertainMessages();
-            button.textContent = "Postcard sent";
+                status.textContent += " Earlier message: " + uncertainMessages();
+            button.textContent = "Message sent";
+            if (ticket) {
+                // Keep the optional local download usable after sending.
+                caption.readOnly = authorField.readOnly = true;
+                const consent = document.querySelector('input[name="consent"]');
+                if (consent)
+                    consent.disabled = true;
+            }
             status.focus();
         }
         catch (error) {
             unknown(content, error instanceof Error && error.name === "AbortError"
-                ? "The connection timed out. Your postcard may already be waiting for review."
-                : "The response did not confirm whether your postcard arrived. It may already be waiting for review.");
+                ? "The connection timed out. Your message may already be waiting for review."
+                : "The response did not confirm whether your message arrived. It may already be waiting for review.");
             status.focus();
         }
         finally {

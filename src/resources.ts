@@ -7,6 +7,8 @@ import { exportPortable, restorePortable, PortabilityError } from './resource-po
 
 export interface ResourceEnv extends BaseEnv {
   MEDIA: R2Bucket;
+  ASSETS?: Fetcher;
+  OPEN_MESSAGE_INVITATION?: string;
   RESOURCE_ACCOUNT_ID?: string;
   RESOURCE_ENVIRONMENT?: string;
 }

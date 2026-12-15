@@ -1,3 +1,4 @@
+import { checkMessage, openMessages, ticket } from './open-message.ts';
 import { error, escape, html, json, limited, readJSON, text } from './common.ts';
 import { resourceConfiguration, object, type ResourceConfiguration } from './resource-config.ts';
 import { sanitisePNG } from './png.ts';
@@ -63,23 +64,35 @@ const itemView = (item: ResourceItem, url: URL, base: string, resource: PublicRe
 
 async function submitResourcePostcard(req: Request, env: ResourceEnv, resource: PublicResource, current: ResourceConfiguration): Promise<Response> {
   if (req.headers.get('Origin') !== new URL(req.url).origin) return error('Open this guestbook before sending a postcard.', 403);
-  if (current.guestAccess !== 'postcards' || resource.paused) return error('Guest postcards are closed for now.', 403);
+  if (current.guestAccess !== 'postcards' || resource.paused) return error('Guest messages are closed for now.', 403);
   if (await limited(req, env, `resource:${resource.id}:guest-attempt`, 6)) return error('Too many attempts. Keep your message and try later.', 429);
-  const raw: unknown = await readJSON(req, 150000);
-  if (!object(raw) || Object.keys(raw).length !== 5 || Object.keys(raw).some(key => !['code', 'caption', 'author', 'consent', 'png'].includes(key))) return error('Send only the guest code, message, alias, consent and postcard image.');
-  if (raw.code !== 'hunter2') return error('That guest code did not fit. Your message is still here.', 403);
-  if (raw.consent !== true) return error('Confirm you want to submit this postcard for possible publication.');
+  const open = openMessages(env, resource);
+  const raw: unknown = await readJSON(req, open ? 4096 : 150000);
+  const fields = open ? ['ticket','caption','author','consent'] : ['code','caption','author','consent','png'];
+  if (!object(raw) || Object.keys(raw).length !== fields.length || Object.keys(raw).some(key => !fields.includes(key))) return error('Check the form and send only the requested fields.');
+  if (!open && raw.code !== 'hunter2') return error('That guest code did not fit. Your message is still here.', 403);
+  if (raw.consent !== true) return error('Confirm you want to submit this message for possible publication.');
   const caption = text(raw.caption, 160), author = text(raw.author, 60);
   if (!caption || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(caption + author)) return error('Write a short message using ordinary text.');
-  if (typeof raw.png !== 'string' || raw.png.length > 140000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw.png)) return error('The postcard image is too large or invalid.');
-  const cleaned = await sanitisePNG(Uint8Array.from(atob(raw.png), char => char.charCodeAt(0)));
+  let cleaned;
+  if (open) {
+    const refusal = await checkMessage(env, new URL(req.url).origin, raw.ticket, caption, author);
+    if (refusal) return refusal;
+    // Text-only notes still need a trusted thumbnail for the photo provider.
+    const icon = await env.ASSETS?.fetch(new URL('/brand/herethere-icon-20261018-192.png', req.url));
+    if (!icon?.ok) return error('Cannot prepare the guestbook entry. Please try again later.', 503);
+    cleaned = await sanitisePNG(new Uint8Array(await icon.arrayBuffer()));
+  } else {
+    if (typeof raw.png !== 'string' || raw.png.length > 140000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw.png)) return error('The postcard image is too large or invalid.');
+    cleaned = await sanitisePNG(Uint8Array.from(atob(raw.png), char => char.charCodeAt(0)));
+  }
   if (cleaned.bytes.length > 100000 || cleaned.width > 1200 || cleaned.height > 900) return error('Use a postcard image up to 1200 × 900 pixels and 100 KB.');
-  if (await limited(req, env, `resource:${resource.id}:guest-submit`, 2)) return error('Two postcards is enough for now. Keep your message and try later.', 429);
+  if (await limited(req, env, `resource:${resource.id}:guest-submit`, 2)) return error('You can send two messages every 15 minutes. Keep your message and try later.', 429);
   const day = Math.floor(Date.now() / 86400000);
   const admitted = await env.DB.prepare('INSERT INTO rate_limits(id,n,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 WHERE n<8 RETURNING n')
     .bind(`resource:${resource.id}:guest-day:${day}`, (day + 1) * 86400000).first();
-  if (!admitted) return error('Today’s postcard limit is reached. Keep your message and try tomorrow.', 429);
-  const id = crypto.randomUUID(), key = resourceMediaKey(resource.id, id);
+  if (!admitted) return error('Today’s message limit is reached. Keep your message and try tomorrow.', 429);
+  const id = (open ? 'note-' : '') + crypto.randomUUID(), key = resourceMediaKey(resource.id, id);
   let insertionAttempted = false;
   try {
     await env.MEDIA.put(key, cleaned.bytes, { httpMetadata: { contentType: 'image/png' } });
@@ -89,26 +102,26 @@ async function submitResourcePostcard(req: Request, env: ResourceEnv, resource: 
     const inserted = await env.DB.prepare(`INSERT INTO guestbook_resource_items(id,resource_id,caption,author,status)
       SELECT ?,?,?,?,'pending' WHERE EXISTS(
         SELECT 1 FROM guestbook_resources r JOIN guestbook_resource_configs c ON c.resource_id=r.id AND c.revision=r.active_revision
-        WHERE r.id=? AND r.visible=1 AND r.paused=0 AND json_extract(c.config_json,'$.guestAccess')='postcards')
+        WHERE r.id=? AND r.active_revision=? AND r.visible=1 AND r.paused=0 AND json_extract(c.config_json,'$.guestAccess')='postcards')
       AND (SELECT COUNT(*) FROM guestbook_resource_items WHERE resource_id=? AND status='pending')<16
       AND (SELECT COUNT(*) FROM guestbook_resource_items WHERE resource_id=? AND status!='deleted')<200 RETURNING id`)
-      .bind(id, resource.id, caption, author, resource.id, resource.id, resource.id).first();
+      .bind(id, resource.id, caption, author, resource.id, resource.active_revision, resource.id, resource.id).first();
     if (!inserted) {
       await env.MEDIA.delete(key);
       return error('This guestbook is closed or its review queue is full. Keep your message and try later.', 409);
     }
-    return json({ id, resource: resource.id, status: 'pending', message: 'Your postcard is with the owner. It stays private unless they approve it.' }, 201);
+    return json({ id, resource: resource.id, status: 'pending', message: 'Your message is with the owner. It stays private unless they approve it.' }, 201);
   } catch {
     if (insertionAttempted) {
       try {
         const committed = await env.DB.prepare('SELECT id FROM guestbook_resource_items WHERE resource_id=? AND id=? AND caption=? AND author=?')
           .bind(resource.id, id, caption, author).first();
-        if (committed) return json({ id, resource: resource.id, status: 'pending', message: 'Your postcard is with the owner. It stays private unless they approve it.' }, 201);
+        if (committed) return json({ id, resource: resource.id, status: 'pending', message: 'Your message is with the owner. It stays private unless they approve it.' }, 201);
       } catch { /* An unavailable reconciliation read cannot prove rollback. */ }
       // A failed database acknowledgement may follow a committed insert. Keep
       // its private scoped object while the outcome is unknown; deleting it
       // would destroy a potentially accepted contribution.
-      return json({ id, resource: resource.id, outcome: 'unknown', message: 'Your postcard may already be waiting for review. Keep your message and check before sending it again.' }, 503);
+      return json({ id, resource: resource.id, outcome: 'unknown', message: 'Your message may already be waiting for review. Keep your message and check before sending it again.' }, 503);
     }
     try { await env.MEDIA.delete(key); } catch { /* No item grants access to an uncommitted object. */ }
     return error('The postcard could not be stored. Keep your message and check before retrying.', 503);
@@ -132,7 +145,7 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
     const loftwah = id === '2056b6dd-bd53-4fe0-afeb-d2985cd417c4' && row.config_revision === 11 &&
       saved.title === 'Fictional Trail Postcards' &&
       saved.intro === 'Invented field notes and postcards for the App Composer demonstration.';
-    const config = loftwah ? { ...saved, title: 'Loftwah’s guestbook', intro: 'Where did you find Loftwah? Write a postcard about the song, game or project that brought you here.' } : saved;
+    const config = loftwah ? { ...saved, title: 'Loftwah’s guestbook', intro: 'Where did you find Loftwah? Leave a message about the song, game or project that brought you here.' } : saved;
     const profile = loftwah ? `<a href="${base ? '/showcase/' : 'https://showcase.loftwah.com/'}">Back to Loftwah’s profile</a>` : '';
     const current = resourceConfiguration(JSON.parse(row.current_config) as unknown);
     const resourceBase = `${base}/r/${id}`, publicBase = `${resourceBase}/c/${row.config_revision}`, url = new URL(req.url);
@@ -152,33 +165,33 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
       const item = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND id=? AND status='approved' AND ${lineageEligibleSQL('i')}`).bind(id, detail[2]!).first<ResourceItem>();
       if (!item) return error('This contribution is not public.', 404);
       if (detail[1] === 'api/items') return json(itemView(item, url, base, row));
-      return html(item.caption, `<a href="${publicBase}/">Back to ${escape(config.title)}</a><h1>${escape(item.caption)}</h1><img class="detail-media" src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900"><p>${escape(item.author)}</p>`, base, 'guestbook', config.theme, item.caption, url.origin, path, url.origin, config.title);
+      return html(item.caption, `<a href="${publicBase}/">Back to ${escape(config.title)}</a><h1>${escape(item.caption)}</h1>${item.id.startsWith('note-') ? '' : `<img class="detail-media" src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900">`}<p>${escape(item.author)}</p>`, base, 'guestbook', config.theme, item.caption, url.origin, path, url.origin, config.title);
     }
     if (tail === '/contribute') {
       const state = await invitationState(env, row, current);
       const closed = state === 'full'
-        ? '<h1>The review queue is full</h1><p>The owner is working through the postcards already waiting. You can still browse the approved collection; try again later.</p>'
-        : '<h1>Postcards are closed</h1><p>You can still browse the approved collection.</p>';
-      return html(config.title, `<div class="postcard-return"><a href="${publicBase}/">Back to ${escape(config.title)}</a>${profile}</div>${state === 'open' ? postcardForm(resourceBase, base, 'The owner shares the guest code separately.') : closed}`, base, 'guestbook', config.theme, 'Send a postcard for owner approval.', url.origin, path, url.origin, config.title);
+        ? '<h1>The review queue is full</h1><p>The owner is working through the messages already waiting. You can still browse the approved collection; try again later.</p>'
+        : '<h1>Messages are closed</h1><p>You can still browse the approved collection.</p>';
+      return html(config.title, `<div class="postcard-return"><a href="${publicBase}/">Back to ${escape(config.title)}</a>${profile}</div>${state === 'open' ? postcardForm(resourceBase, base, 'Ask the owner for the guest code.', openMessages(env, row) ? await ticket(env, url.origin) : '') : closed}`, base, 'guestbook', config.theme, 'Leave a message for the owner to review.', url.origin, path, url.origin, config.title);
     }
     const items = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND status='approved' AND ${lineageEligibleSQL('i')} ORDER BY created_at DESC,id LIMIT 100`).bind(id).all<ResourceItem>();
     if (tail === '/api/items') return json({ contract: 1, provider: 'guestbook', resource: id, items: items.results.map(item => itemView(item, url, base, row)) });
     if (tail !== '/') return error('Page not found.', 404);
     const state = await invitationState(env, row, current);
     const invitation = state === 'open'
-      ? `<a class="button" href="${publicBase}/contribute">Make a postcard</a>`
-      : state === 'full' ? 'The review queue is full right now. Try again later.' : 'Guest postcards are closed for now.';
+      ? `<a class="button" href="${publicBase}/contribute">Leave a message</a>`
+      : state === 'full' ? 'The review queue is full right now. Try again later.' : 'Guest messages are closed for now.';
     return html(config.title, `<section class="collection-hero" aria-labelledby="collection-title">
-      <div class="collection-copy"><p class="collection-kicker">Here / there · Postcards</p>
+      <div class="collection-copy"><p class="collection-kicker">Here / there · Guestbook</p>
         <h1 id="collection-title">${escape(config.title)}</h1><p class="lede">${escape(config.intro)}</p>
         <div class="collection-actions">${invitation}${profile}</div>
-        ${state === 'open' ? '<p class="collection-note">Keep the PNG on your device or use a guest code to send it for review.</p>' : ''}
+        ${state === 'open' && !openMessages(env, row) ? '<p class="collection-note">Use the code from the owner to send a message. Only approved messages appear here.</p>' : ''}
       </div>
       <figure><img class="collection-art" src="${base}/brand/herethere-art-v4-960.webp" width="960" height="960" alt="Illustration of an alien pinning a postcard on a wall."></figure>
     </section>
     <section class="collection-section" aria-label="Published contributions">
       <div class="collection-heading"><h2>From the guestbook</h2></div>
-      ${items.results.length ? `<div class="gallery ${config.layout}">${items.results.map(item => `<article><a href="${publicBase}/item/${item.id}"><img src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900" loading="lazy"><h3>${escape(item.caption)}</h3></a><p>${escape(item.author)}${item.synthetic ? ' · Fictional demonstration' : ''}</p></article>`).join('')}</div>` : `<p>No published moments yet. The owner reviews every contribution before it appears here.</p>${loftwah ? `<a href="${base}/#collection">See example postcards</a>` : ''}`}
+      ${items.results.length ? `<div class="gallery ${config.layout}">${items.results.map(item => `<article><a href="${publicBase}/item/${item.id}"><img src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900" loading="lazy"><h3>${escape(item.caption)}</h3></a><p>${escape(item.author)}${item.synthetic ? ' · Fictional demonstration' : ''}</p></article>`).join('')}</div>` : `<p>No messages have been published yet.</p>${loftwah ? `<a href="${base}/#collection">See sample messages</a>` : ''}`}
     </section>`,
       base, 'guestbook', config.theme, config.intro, url.origin, path, url.origin, config.title);
   } catch {

@@ -27,7 +27,7 @@ const hex = (a: ArrayBuffer) =>
   Array.from(new Uint8Array(a), (b) => b.toString(16).padStart(2, "0")).join(
     "",
   );
-async function sign(value: string, key: string) {
+export async function sign(value: string, key: string) {
   const k = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(key),
@@ -345,6 +345,7 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
   .postcard-workbench fieldset {max-width:none}
   .postcard-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1fr);gap:20px 36px;align-items:start}
   .postcard-grid .postcard-preview {grid-column:2;grid-row:1/3}
+  .postcard-grid summary {min-height:44px;cursor:pointer;font-weight:650;padding-block:10px}
   .postcard-grid .postcard-actions {padding:20px}
   .postcard-grid .postcard-actions h2 {font-size:1.25rem;margin:0 0 12px}
   #save-postcard {margin:12px 16px 0 0}

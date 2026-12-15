@@ -31,6 +31,7 @@
     "OWNER_STUDIO_URL": "https://composer.loftwah.com/_emdash/admin/plugins/composer-miniapps/apps?app=guestbook",
     "RESOURCE_ACCOUNT_ID": "1003dc1d93af0ebea56b2f1252f89627",
     "RESOURCE_ENVIRONMENT": "production",
+    "OPEN_MESSAGE_INVITATION": "2056b6dd-bd53-4fe0-afeb-d2985cd417c4:11",
     "MEMBER_ISSUER": "https://composer.loftwah.com"
   },
   "r2_buckets": [

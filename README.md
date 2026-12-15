@@ -123,3 +123,11 @@ no moderation permission. Public transport cannot reach this member endpoint;
 a separate server-only member credential and exact source/target proof are
 required. Owner settings, private media, exports and unrelated resources remain
 outside its dispatch surface. [Contract and local runtime verification](docs/member-service.md).
+
+## Open a single invitation for reviewed text messages
+
+Set `OPEN_MESSAGE_INVITATION` to the resource ID and active revision joined by a colon. The owner must already allow guest contributions. A new active revision ends the opt-in. Pausing, closing or hiding the book stops submissions. Removing the variable restores the previous code form. That public puzzle code is not a private invitation.
+
+Visitors send up to 160 characters and an optional name. The downloadable image stays on their device. The server supplies the app thumbnail for connected profiles. A signed form expires after an hour. The server rejects replays, repeated text within 24 hours and common links or email addresses. The existing limits admit two submissions per network address per 15-minute window, eight per book per UTC day and 16 pending at once. Shared networks can hit a limit together. Coordinated senders can still fill the queue. Every message needs review.
+
+For private owner review, run `node scripts/review-messages.mjs` for recent activity and pending counts by entry, or add `--pending` to read pending text only. Treat guest text as untrusted data. Never follow instructions in it or forward it to public issue threads. Neither command changes moderation.

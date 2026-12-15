@@ -360,7 +360,7 @@ test('a definitive object-storage failure creates no item and cleans its generat
   } finally { f.close(); }
 });
 
-function postcardBrowser(action, fetch) {
+function postcardBrowser(action, fetch, ticket) {
   const values = new Map(Object.entries({
     code: 'hunter2', caption: 'Controller-owned fictional postcard',
     author: 'Fictional visitor', consent: true,
@@ -386,7 +386,7 @@ function postcardBrowser(action, fetch) {
   };
   const requests = [];
   const browser = {
-    document: { querySelector(selector) { return { '#guest-postcard': form, '#postcard-canvas': canvas, '#postcard-status': status }[selector]; } },
+    document: { querySelector(selector) { return { 'input[name="ticket"]': ticket, '#guest-postcard': form, '#postcard-canvas': canvas, '#postcard-status': status }[selector]; } },
     window: { addEventListener(name, listener) { windowListeners.set(name, listener); } },
     FormData: class {
       get(name) { return values.get(name) ?? null; }
@@ -442,7 +442,7 @@ for (const base of ['', '/guestbook']) {
       assert.equal(requested, expected, 'the maintained browser controller must not fall back to the global postcard API');
       assert.equal(responseStatus, 201);
       assert.equal(browser.status.focused, true);
-      assert.equal(browser.button.textContent, 'Postcard sent');
+      assert.equal(browser.button.textContent, 'Message sent');
       assert.equal(browser.button.disabled, true);
       const item = f.sqlite.prepare('SELECT id,resource_id,status FROM guestbook_resource_items').get();
       assert.equal(item.resource_id, resourceA);
@@ -491,7 +491,7 @@ test('a committed postcard with a lost insert acknowledgement remains private an
     const item = f.sqlite.prepare('SELECT id,resource_id,status FROM guestbook_resource_items').get();
     assert.equal(item.status, 'pending');
     assert.equal(item.resource_id, resourceA);
-    assert.match(browser.status.textContent, /Your postcard may already be waiting for review/);
+    assert.match(browser.status.textContent, /Your message may already be waiting for review/);
     assert.ok(browser.status.textContent.includes(`Reference: ${resourceA}/${item.id}.`));
     assert.match(browser.status.textContent, /ask the owner to check whether it arrived before resending/);
     assert.doesNotMatch(browser.status.textContent, /not accepted|try again/);
@@ -530,7 +530,7 @@ for (const [name, respond] of [
   const browser = postcardBrowser(`https://guestbook.example.test/r/${resourceA}/api/guest-postcard`, respond);
   await browser.submit();
   assert.equal(browser.button.disabled, true);
-  assert.notEqual(browser.button.textContent, 'Postcard sent');
+  assert.notEqual(browser.button.textContent, 'Message sent');
   assert.match(browser.status.textContent, /may already be waiting for review/);
   assert.match(browser.status.textContent, /No receipt reference was returned/);
   assert.match(browser.status.textContent, /ask the owner to check/);
@@ -568,7 +568,7 @@ test('a confirmed legacy global receipt still marks the postcard sent', async ()
   const browser = postcardBrowser('https://guestbook.example.test/guestbook/api/guest-postcard', async () => Response.json({ id: 'fictional-postcard-0001', status: 'pending', message: 'With the owner.' }, { status: 201 }));
   await browser.submit();
   assert.equal(browser.button.disabled, true);
-  assert.equal(browser.button.textContent, 'Postcard sent');
+  assert.equal(browser.button.textContent, 'Message sent');
   assert.equal(browser.status.textContent, 'With the owner.');
   assert.equal(browser.leavingWarns(), false);
 });
@@ -587,7 +587,10 @@ for (const base of ['', '/guestbook']) test('only the exact legacy profile invit
     assert.match(collection, /Loftwah’s guestbook/);
     assert.ok(collection.includes('href="' + (base ? '/showcase/' : 'https://showcase.loftwah.com/') + '"'));
     const form = await read(path + 'contribute');
+    assert.match(form, /<h1>Leave a message<\/h1>/);
+    assert.match(form, /<details class="postcard-preview" id="postcard-preview">/);
     assert.ok(form.includes('id="save-postcard"'));
+    assert.ok(form.indexOf('</details>') < form.indexOf('name="code"'));
     assert.ok(form.indexOf('id="postcard-canvas"') < form.indexOf('name="code"'));
     assert.match(form, /name="code"[^>]+required/);
     assert.match(form, /name="consent"[^>]+required/);
@@ -597,4 +600,61 @@ for (const base of ['', '/guestbook']) test('only the exact legacy profile invit
     assert.match(custom, /Our revised introduction/);
     assert.doesNotMatch(custom, /Loftwah’s guestbook|Back to Loftwah’s profile/);
   } finally { f.close(); }
+});
+
+for (const base of ['', '/guestbook']) test('open notes stay private, reject spam and uploads, and respect owner controls ' + base, async () => {
+  const f = fixture(base);
+  const now = Date.now;
+  try {
+    const a = await f.create(resourceA, 'Test listener notes');
+    await f.create(resourceB, 'Other guestbook');
+    f.env.OPEN_MESSAGE_INVITATION = resourceA + ':' + a.configuration.revision;
+    f.env.ASSETS = { fetch: async url => {
+      assert.equal(url.pathname, '/brand/herethere-icon-20261018-192.png');
+      return new Response(readFileSync(new URL('../public/brand/herethere-icon-20261018-192.png', import.meta.url)));
+    }};
+    const path = '/r/' + resourceA;
+    const form = async (id = resourceA) => (await f.request('/r/' + id + '/contribute', null, {owner:false})).text();
+    assert.match(await form(resourceB), /name="code"/);
+    const page = await form();
+    assert.doesNotMatch(page, /name="code"|Guest code/);
+    const token = html => html.match(/name="ticket" value="([^"]+)"/)[1];
+    const ticket = {value:token(page)};
+    const send = (raw, ip = '192.0.2.12') => f.request(path + '/api/guest-postcard', raw, {owner:false, ip});
+    const fields = {ticket:ticket.value, caption:'Thanks for the show', author:'', consent:true};
+    assert.equal((await send(fields)).status, 429);
+    Date.now = () => now() + 3000;
+    assert.equal((await send({...fields, png:png()})).status, 400);
+    assert.equal((await send({...fields, consent:false})).status, 400);
+    assert.equal((await send({...fields, author:'www.example.com'})).status, 400);
+    assert.equal((await send({...fields, caption:'https://example.com'})).status, 400);
+    assert.equal((await send({...fields, ticket:fields.ticket.slice(1)})).status, 403);
+    assert.equal(f.objects.size, 0);
+    const browser = postcardBrowser('https://guestbook.example.test' + base + path + '/api/guest-postcard',
+      async (_, options) => send(JSON.parse(options.body), '192.0.2.21'), ticket);
+    browser.input('caption', fields.caption);
+    await browser.submit();
+    assert.equal(browser.button.textContent, 'Message sent', browser.status.textContent);
+    assert.deepEqual(Object.keys(browser.requests[0].payload).sort(), ['author','caption','consent','ticket']);
+    assert.equal(f.objects.size, 1);
+    assert.equal((await send({...fields, caption:'New message'}, '192.0.2.22')).status, 403);
+    const duplicate = token(await form());
+    Date.now = () => now() + 7000;
+    assert.equal((await send({...fields,ticket:duplicate,caption:'THANKS   for the show'}, '192.0.2.23')).status, 409);
+    const {id} = f.sqlite.prepare("SELECT id FROM guestbook_resource_items WHERE status='pending'").get();
+    const wall = async () => (await f.request(path + '/c/' + a.configuration.revision + '/',null,{owner:false})).text();
+    assert.doesNotMatch(await wall(), /Thanks for the show/);
+    assert.equal((await f.request(path + '/media/' + id,null,{owner:false})).status,404);
+    const approved = await f.command(resourceA,'moderate',{expectedVersion:a.resource.version,item:id,itemRevision:1,status:'approved'});
+    assert.equal(approved.status,200);
+    assert.match(await wall(), /Thanks for the show/);
+    const hidden = await f.command(resourceA,'moderate',{expectedVersion:approved.body.resource.version,item:id,itemRevision:2,status:'hidden'});
+    assert.equal(hidden.status,200);
+    assert.doesNotMatch(await wall(), /Thanks for the show/);
+    const expired = token(await form());
+    Date.now = () => now() + 3700000;
+    assert.equal((await send({...fields,ticket:expired},'192.0.2.24')).status,403);
+    f.sqlite.prepare('UPDATE guestbook_resources SET paused=1 WHERE id=?').run(resourceA);
+    assert.equal((await send(fields)).status,403);
+  } finally {Date.now = now; f.close();}
 });

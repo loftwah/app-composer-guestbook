@@ -145,9 +145,9 @@ test('an empty collection states the truth, hides search and offers only the act
     await f.configure();
     const empty=await(await f.request('/')).text();
     assert.match(empty,/<h3>No published moments yet<\/h3>/);
-    assert.match(empty,/Nothing is published yet\. A postcard appears here once the owner approves it\./);
-    assert.match(empty,/href="\/guestbook\/contribute">Leave the first postcard<\/a>/);
-    assert.match(empty,/<p><a class="button" href="\/guestbook\/contribute">Leave a postcard<\/a><\/p><\/div>/);
+    assert.match(empty,/Nothing is published yet\. A message appears here once the owner approves it\./);
+    assert.match(empty,/href="\/guestbook\/contribute">Leave the first message<\/a>/);
+    assert.match(empty,/<p><a class="button" href="\/guestbook\/contribute">Leave a message<\/a><\/p><\/div>/);
     assert.match(empty,/herethere-art-v4-960\.webp/);
     assert.doesNotMatch(empty,/Explore the moments|id="gallery-search"|id="gallery-count"|id="gallery-empty"|data-gallery-item|guestbook-character-v2|guestbook-share-v2/);
     for(const ip of ['192.0.2.21','192.0.2.22']){
@@ -156,15 +156,15 @@ test('an empty collection states the truth, hides search and offers only the act
     }
     const published=await(await f.request('/')).text();
     assert.match(published,/href="#collection">Explore the moments<\/a>/);
-    assert.match(published,/href="\/guestbook\/contribute">Know the guest code\? Leave a postcard<\/a>/);
+    assert.match(published,/href="\/guestbook\/contribute">Know the guest code\? Leave a message<\/a>/);
     assert.match(published,/id="gallery-search"/);
     assert.match(published,/Contributions are reviewed before they become public\./);
-    assert.doesNotMatch(published,/No published moments yet|Leave the first postcard/);
+    assert.doesNotMatch(published,/No published moments yet|Leave the first message/);
     await f.request('/api/pause',{paused:true},{token:f.env.OWNER_API_TOKEN});
     const closed=await(await f.request('/')).text();
     assert.match(closed,/href="#collection">Explore the moments<\/a>/);
     assert.match(closed,/href="\/guestbook\/owner">Owner studio<\/a>/);
-    assert.doesNotMatch(closed,/Leave a postcard|Know the guest code|Leave the first postcard/);
+    assert.doesNotMatch(closed,/Leave a message|Know the guest code|Leave the first message/);
   }finally{f.sqlite.close();}
 });
 
