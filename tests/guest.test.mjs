@@ -221,8 +221,14 @@ for (const base of ['', '/guestbook']) test('a stale review cannot publish or de
     assert.equal((await moderate('deleted', 1)).status, 409);
     assert.equal((await f.request('/media/' + id)).status, 404);
     assert.equal(f.objects.size, 1);
-    assert.match(await (await f.request('/owner', null, owner)).text(), /data-revision="2"/);
+    const hidden = await (await f.request('/owner', null, owner)).text();
+    assert.match(hidden, /data-revision="2"/);
+    assert.doesNotMatch(hidden, /View published entry|data-status="hidden"/);
+    assert.match(hidden, /<details><summary>Remove permanently<\/summary>[\s\S]*?data-status="deleted"/);
     assert.equal((await moderate('approved', 2)).status, 200);
+    const published = await (await f.request('/owner', null, owner)).text();
+    assert.ok(published.includes(`href="${base}/item/${id}">View published entry`));
+    assert.doesNotMatch(published, /<button [^>]*data-status="approved"/);
     assert.equal((await f.request('/media/' + id)).status, 200);
   } finally { f.sqlite.close(); }
 });

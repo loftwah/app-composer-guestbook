@@ -36,6 +36,35 @@ const defaults = {
   theme: "daylight",
   layout: "grid",
 };
+const moderationActions = {
+  approved: "Publish",
+  hidden: "Hide",
+  rejected: "Reject",
+  deleted: "Delete",
+};
+
+function reviewCard(
+  photo: { id: string; status: string; revision: number; author: string; caption: string; synthetic: number },
+  base: string,
+) {
+  const id = escape(photo.id);
+  const action = (status: keyof typeof moderationActions) =>
+    status === photo.status ? "" : `<button data-id="${id}" data-revision="${photo.revision}" data-status="${status}" class="secondary">${moderationActions[status]}</button>`;
+  return `<article data-review-state="${escape(photo.status)}">
+    <img src="${base}/media/${id}" alt="${escape(photo.caption)}" loading="lazy" style="object-fit:contain;height:auto">
+    <h3 id="review-${id}">${escape(photo.caption)}</h3>
+    <p>${escape(photo.author || "No name supplied")}${photo.synthetic ? " · Fictional demonstration" : ""}</p>
+    <div class="review-summary"><span class="badge">${escape(photo.status)}</span>${photo.status === 'approved' ? `<a href="${base}/item/${id}">View published entry</a>` : ""}</div>
+    <div class="review-actions" role="group" aria-labelledby="review-${id}">
+      <div class="row">${action('approved')}${action('hidden')}${action('rejected')}</div>
+      <details><summary>Remove permanently</summary>
+        <p>Delete the original image from this guestbook. This cannot be undone.</p>${action('deleted')}
+      </details>
+    </div>
+    <p data-review-result role="status"></p>
+  </article>`;
+}
+
 function item(p: any, origin: string, base: string) {
   return publicPhotoView(p, { url: origin + base + '/item/' + p.id, image: origin + base + '/media/' + p.id });
 }
@@ -259,11 +288,11 @@ const app = {
             path,
           );
         const { results } = await env.DB.prepare(
-          "SELECT * FROM photos WHERE status!='deleted' ORDER BY (status='pending') DESC, created_at DESC LIMIT 200",
+          "SELECT * FROM photos WHERE status!='deleted' ORDER BY (status='pending') DESC, created_at DESC, id LIMIT 201",
         ).all();
         return html(
           String(config.title),
-          `<h1>The guestbook studio.</h1><p>Approval makes a contribution public. Hiding or deletion revokes all controlled media and Showcase paths on the next request. Downloaded copies cannot be recalled.</p><div class="row"><button id="logout" class="secondary">Sign out</button><a href="${base}/api/export">Export gallery metadata</a><a href="${base}/owner/postcard-limits">Check postcard limits</a></div><p role="status" aria-live="polite" class="message"></p><p><a class="button" href="#review">Review contributions (${results.filter(p => p.status === "pending").length} pending)</a></p>${configForm(config)}<p>Guest postcards: ${config.guestAccess === "postcards" ? (config.submissionsPaused ? "paused" : "open, pending approval") : "closed"}. The guest code never grants owner access.</p><h2>Add a moment</h2><form id="upload"><label>Image<input type="file" name="image" accept="image/*" required></label><p class="small">Your browser removes metadata and resizes to 1200 pixels. The server independently validates a PNG up to 1 MB.</p><label>Image description<input name="caption" maxlength="160" required></label><label>Name or alias (optional)<input name="author" maxlength="60"></label><label><input name="consent" type="checkbox" required style="display:inline;width:auto"> I have permission to publish this image.</label><button>Submit for review</button></form><h2 id="review">Review contributions</h2><p>Check the full image, message and name before publishing. Pending entries appear first.</p><label id="pending-filter" style="padding-block:12px;cursor:pointer" hidden><input type="checkbox" id="pending-only" style="display:inline;width:auto"> Only show pending entries</label><p id="nothing-pending" hidden>No entries are waiting for review.</p><div class="gallery">${results.map((p: any) => `<article data-review-state="${escape(p.status)}"><img src="${base}/media/${escape(p.id)}" alt="${escape(p.caption)}" loading="lazy" style="object-fit:contain;height:auto"><h3>${escape(p.caption)}</h3><p>${escape(p.author || "No name supplied")}${p.synthetic ? " · Fictional demonstration" : ""}</p><span class="badge">${escape(p.status)}</span><div class="row">${["approved", "hidden", "rejected", "deleted"].map((status) => `<button data-id="${escape(p.id)}" data-revision="${p.revision}" data-status="${status}" class="secondary">${({ approved: "Publish", hidden: "Hide", rejected: "Reject", deleted: "Delete" } as any)[status]}</button>`).join("")}</div><p data-review-result role="status"></p></article>`).join("")}</div>${client(base, "guestbook_session")}`,
+          `<h1>The guestbook studio.</h1><p>Approval makes a contribution public. Hiding or deletion revokes all controlled media and Showcase paths on the next request. Downloaded copies cannot be recalled.</p><div class="row"><button id="logout" class="secondary">Sign out</button><a href="${base}/api/export">Export gallery metadata</a><a href="${base}/owner/postcard-limits">Check postcard limits</a></div><p role="status" aria-live="polite" class="message"></p><p><a class="button" href="#review">Review contributions (${results[200]?.status === "pending" ? "200+" : results.filter(p => p.status === "pending").length} pending)</a></p>${configForm(config)}<p>Guest postcards: ${config.guestAccess === "postcards" ? (config.submissionsPaused ? "paused" : "open, pending approval") : "closed"}. The guest code never grants owner access.</p><h2>Add a moment</h2><form id="upload"><label>Image<input type="file" name="image" accept="image/*" required></label><p class="small">Your browser removes metadata and resizes to 1200 pixels. The server independently validates a PNG up to 1 MB.</p><label>Image description<input name="caption" maxlength="160" required></label><label>Name or alias (optional)<input name="author" maxlength="60"></label><label><input name="consent" type="checkbox" required style="display:inline;width:auto"> I have permission to publish this image.</label><button>Submit for review</button></form><h2 id="review" tabindex="-1">Review contributions</h2><p>Check the full image, message and name before publishing. Pending entries appear first.${results.length > 200 ? " Showing the first 200 entries." : ""}</p><label id="pending-filter" style="padding-block:12px;cursor:pointer" hidden><input type="checkbox" id="pending-only" style="display:inline;width:auto"> Only show pending entries</label><p id="nothing-pending" hidden>No entries are waiting for review.</p><div class="gallery">${results.slice(0, 200).map((p: any) => reviewCard(p,base)).join("")}</div>${client(base, "guestbook_session")}`,
           base,
           "guestbook",
           String(config.theme),

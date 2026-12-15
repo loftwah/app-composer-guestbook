@@ -67,7 +67,17 @@ if (pendingOnly) {
         }
         empty.hidden = visible > 0 || !pendingOnly.checked;
     };
-    pendingOnly.addEventListener("change", filter);
+    if (location.hash === "#review-pending")
+        pendingOnly.checked = true;
+    pendingOnly.addEventListener("change", () => {
+        filter();
+        history.replaceState(null, "", pendingOnly.checked ? "#review-pending" : "#review");
+    });
+    if (["#review", "#review-pending"].includes(location.hash)) {
+        const heading = document.getElementById("review");
+        heading?.focus({ preventScroll: true });
+        requestAnimationFrame(() => heading?.scrollIntoView({ block: "start" }));
+    }
     filter();
 }
 for (const button of document.querySelectorAll("[data-status]"))
@@ -75,15 +85,22 @@ for (const button of document.querySelectorAll("[data-status]"))
         if (button.dataset.status === "deleted" &&
             !confirm("Delete the original photo? This cannot be undone."))
             return;
+        const controls = button
+            .closest("article")
+            ?.querySelectorAll("[data-status]");
+        controls?.forEach((control) => (control.disabled = true));
         try {
             await api("/api/moderate", {
                 id: button.dataset.id,
                 status: button.dataset.status,
                 revision: Number(button.dataset.revision),
             });
+            history.replaceState(null, "", pendingOnly?.checked ? "#review-pending" : "#review");
             location.reload();
         }
         catch (error) {
+            controls?.forEach((control) => (control.disabled = false));
+            button.focus();
             const message = button
                 .closest("article")
                 ?.querySelector("[data-review-result]");

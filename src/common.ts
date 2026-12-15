@@ -359,6 +359,16 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
   .postcard-grid .postcard-actions h2 {font-size:1.25rem;margin:0 0 12px}
   #save-postcard {margin:12px 16px 0 0}
   .postcard-preview figcaption {margin-bottom:6px}
+  .review-summary {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;min-height:44px}
+  .review-summary a,.review-actions summary {display:flex;align-items:center;min-height:44px}
+  .review-actions summary {cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .review-actions details {margin-top:14px;border-top:1px solid var(--border)}
+  .review-actions .row {gap:8px;margin:10px 0}
+  .review-actions .row button {flex:1;padding-inline:10px}
+  .review-actions button[data-status="approved"] {background:#166054;color:#fff}
+  .review-actions button[data-status="deleted"] {background:#92263c;color:#fff}
+  .review-summary .badge {text-transform:capitalize}
+  [data-review-state] h3 {overflow-wrap:anywhere}
   .entry-label {display:block;font-weight:700;font-size:14px;padding:10px 4px 0}
   .collection-section .gallery article .entry-label,.guest-note .entry-label {color:#166054}
   .collection-section .gallery article.guest-note,.entry-detail.guest-note {
