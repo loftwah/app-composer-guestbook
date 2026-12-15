@@ -340,6 +340,24 @@ h1,h2,h3,p,header>a:first-child{overflow-wrap:anywhere}header>a:first-child{min-
     border-color: transparent;
   }
 }
+@media screen {
+  .postcard-workbench {display:block}
+  .postcard-workbench fieldset {max-width:none}
+  .postcard-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1fr);gap:20px 36px;align-items:start}
+  .postcard-grid .postcard-preview {grid-column:2;grid-row:1/3}
+  .postcard-grid .postcard-actions {padding:20px}
+  .postcard-grid .postcard-actions h2 {font-size:1.25rem;margin:0 0 12px}
+  #save-postcard {margin:12px 16px 0 0}
+  .postcard-preview figcaption {margin-bottom:6px}
+  .collection-section .gallery article .example-label {display:block;color:#166054;font-size:14px;font-weight:700;padding:10px 4px 0}
+  .postcard-return {display:flex;gap:6px 22px;flex-wrap:wrap}
+  .postcard-return a {min-height:44px;display:inline-flex;align-items:center}
+  @media(max-width:820px) {
+    .postcard-grid {display:flex;flex-direction:column;gap:16px}
+    .postcard-grid > * {width:100%;min-width:0}
+    .postcard-grid .postcard-actions {padding:15px}
+  }
+}
 `;
 export function html(
   title: string,
@@ -358,7 +376,8 @@ export function html(
   const canonical = origin + base + (pagePath === "/" ? "/" : pagePath);
   const themeKey = base ? "composer-theme" : kind + ":reader-theme";
   const mountedReader = Boolean(base) && pagePath !== "/owner";
-  const guestbookBrand = `<a class="brand guestbook-brand" href="${base}/"><img src="${base}/brand/herethere-icon-20261018-96.png" width="36" height="36" alt=""><strong>${escape(brandTitle)}</strong></a>`;
+  const resourcePath = pagePath.match(/^\/r\/[a-z0-9-]+\/c\/[0-9]+\//)?.[0];
+  const guestbookBrand = `<a class="brand guestbook-brand" href="${base}${resourcePath ?? "/"}"><img src="${base}/brand/herethere-icon-20261018-96.png" width="36" height="36" alt=""><strong>${escape(brandTitle)}</strong></a>`;
   const headerBrand = base && !mountedReader
     ? `<a class="composer-return composition-home" href="/"><img src="${base}/brand/composer-icon-20261022b-96.png" width="28" height="28" alt=""><span><span class="composer-name">App Composer</span><span class="composer-context">Here / there</span></span></a>`
     : guestbookBrand;

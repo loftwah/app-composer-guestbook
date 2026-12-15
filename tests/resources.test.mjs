@@ -372,7 +372,7 @@ function postcardBrowser(action, fetch) {
   const form = {
     action,
     elements: { namedItem(name) { return { get value() { return values.get(name); } }; } },
-    querySelector(selector) { return selector === 'button' ? button : fieldset; },
+    querySelector(selector) { return selector === 'button[type="submit"]' ? button : fieldset; },
     addEventListener(name, listener) {
       if (!listeners.has(name)) listeners.set(name, []);
       listeners.get(name).push(listener);
@@ -571,4 +571,30 @@ test('a confirmed legacy global receipt still marks the postcard sent', async ()
   assert.equal(browser.button.textContent, 'Postcard sent');
   assert.equal(browser.status.textContent, 'With the owner.');
   assert.equal(browser.leavingWarns(), false);
+});
+
+for (const base of ['', '/guestbook']) test('only the exact legacy profile invitation gets the Loftwah introduction and return path ' + base, async () => {
+  const f = fixture(base);
+  try {
+    const id = '2056b6dd-bd53-4fe0-afeb-d2985cd417c4';
+    await f.create(id, 'Custom title');
+    const legacy = config('Fictional Trail Postcards', { intro: 'Invented field notes and postcards for the App Composer demonstration.' });
+    const snapshot = JSON.stringify(legacy);
+    f.sqlite.prepare('INSERT INTO guestbook_resource_configs(resource_id,revision,config_json,digest,source_revision,activated_at) VALUES(?,11,?,?,?,CURRENT_TIMESTAMP)').run(id, snapshot, source, source);
+    const path = '/r/' + id + '/c/11/';
+    const read = async (route) => (await f.request(route, null, { owner: false })).text();
+    const collection = await read(path);
+    assert.match(collection, /Loftwah’s guestbook/);
+    assert.ok(collection.includes('href="' + (base ? '/showcase/' : 'https://showcase.loftwah.com/') + '"'));
+    const form = await read(path + 'contribute');
+    assert.ok(form.includes('id="save-postcard"'));
+    assert.ok(form.indexOf('id="postcard-canvas"') < form.indexOf('name="code"'));
+    assert.match(form, /name="code"[^>]+required/);
+    assert.match(form, /name="consent"[^>]+required/);
+    assert.equal(f.sqlite.prepare('SELECT config_json FROM guestbook_resource_configs WHERE resource_id=? AND revision=11').get(id).config_json, snapshot);
+    f.sqlite.prepare('UPDATE guestbook_resource_configs SET config_json=? WHERE resource_id=? AND revision=11').run(JSON.stringify({ ...legacy, intro: 'Our revised introduction' }), id);
+    const custom = await read(path);
+    assert.match(custom, /Our revised introduction/);
+    assert.doesNotMatch(custom, /Loftwah’s guestbook|Back to Loftwah’s profile/);
+  } finally { f.close(); }
 });

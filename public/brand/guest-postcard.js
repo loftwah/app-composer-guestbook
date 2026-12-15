@@ -33,7 +33,7 @@
     const canvas = document.querySelector("#postcard-canvas");
     const status = document.querySelector("#postcard-status");
     const fieldset = form.querySelector("fieldset");
-    const button = form.querySelector("button");
+    const button = form.querySelector('button[type="submit"]');
     const context = canvas.getContext("2d");
     if (!context) {
         status.textContent =
@@ -47,6 +47,7 @@
     const caption = form.elements.namedItem("caption");
     const authorField = form.elements.namedItem("author");
     const resource = new URL(form.action).pathname.match(/\/r\/([a-z0-9-]{6,64})\/api\/guest-postcard$/)?.[1];
+    const save = document.querySelector("#save-postcard");
     const contentKey = () => JSON.stringify([
         caption.value.trim().replace(/\s+/gu, " "),
         authorField.value.trim(),
@@ -70,6 +71,8 @@
     function draw() {
         if (!context)
             return;
+        if (save)
+            save.disabled = !caption.value.trim();
         const message = caption.value.trim().replace(/\s+/gu, " ") ||
             "A little piece of your day…";
         const author = authorField.value.trim();
@@ -80,7 +83,15 @@
         context.strokeRect(48, 48, 1104, 804);
         context.fillStyle = "#a63d08";
         context.font = "600 28px system-ui";
-        context.fillText("A postcard for the guestbook", 92, 128);
+        context.fillText("HERE  /  THERE", 92, 128);
+        context.fillStyle = "#166054";
+        context.fillRect(981, 78, 135, 116);
+        context.fillStyle = "#f4f0e7";
+        context.font = "600 24px system-ui";
+        context.fillText("POST", 1016, 144);
+        context.fillStyle = "#a63d08";
+        for (let i = 0; i < 3; i++)
+            context.fillRect(847, 130 + i * 20, 146, 3);
         context.fillStyle = "#20241e";
         context.font = "40px system-ui";
         const maxWidth = 1016;
@@ -120,6 +131,15 @@
         // The full alias remains accessible in the page and caption metadata, even if unusually wide in the preview.
         context.fillText(author ? "From " + author : "From a passing visitor", 92, 790, 1016);
     }
+    save?.addEventListener("click", () => {
+        if (!caption.value.trim())
+            return;
+        draw();
+        const link = document.createElement("a");
+        link.href = canvas.toDataURL("image/png");
+        link.download = "postcard.png";
+        link.click();
+    });
     form.addEventListener("input", () => {
         sent = false;
         draw();

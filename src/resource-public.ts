@@ -128,7 +128,12 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
         AND NOT EXISTS(SELECT 1 FROM guestbook_resource_items restored WHERE restored.resource_id=r.id AND restored.status!='deleted' AND NOT (${lineageEligibleSQL('restored')}))`)
       .bind(revision, id, env.RESOURCE_ACCOUNT_ID!, env.RESOURCE_ENVIRONMENT!).first<PublicResource>();
     if (!row) return error('This guestbook is unavailable.', 404);
-    const config = resourceConfiguration(JSON.parse(row.config_json) as unknown);
+    const saved = resourceConfiguration(JSON.parse(row.config_json) as unknown);
+    const loftwah = id === '2056b6dd-bd53-4fe0-afeb-d2985cd417c4' && row.config_revision === 11 &&
+      saved.title === 'Fictional Trail Postcards' &&
+      saved.intro === 'Invented field notes and postcards for the App Composer demonstration.';
+    const config = loftwah ? { ...saved, title: 'Loftwah’s guestbook', intro: 'Where did you find Loftwah? Write a postcard about the song, game or project that brought you here.' } : saved;
+    const profile = loftwah ? `<a href="${base ? '/showcase/' : 'https://showcase.loftwah.com/'}">Back to Loftwah’s profile</a>` : '';
     const current = resourceConfiguration(JSON.parse(row.current_config) as unknown);
     const resourceBase = `${base}/r/${id}`, publicBase = `${resourceBase}/c/${row.config_revision}`, url = new URL(req.url);
     if (tail === '/api/guest-postcard' && req.method === 'POST') return await submitResourcePostcard(req, env, row, current);
@@ -154,14 +159,27 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
       const closed = state === 'full'
         ? '<h1>The review queue is full</h1><p>The owner is working through the postcards already waiting. You can still browse the approved collection; try again later.</p>'
         : '<h1>Postcards are closed</h1><p>You can still browse the approved collection.</p>';
-      return html(config.title, `<a href="${publicBase}/">Back to ${escape(config.title)}</a>${state === 'open' ? postcardForm(resourceBase, base, 'The owner shares the guest code separately.') : closed}`, base, 'guestbook', config.theme, 'Send a postcard for owner approval.', url.origin, path, url.origin, config.title);
+      return html(config.title, `<div class="postcard-return"><a href="${publicBase}/">Back to ${escape(config.title)}</a>${profile}</div>${state === 'open' ? postcardForm(resourceBase, base, 'The owner shares the guest code separately.') : closed}`, base, 'guestbook', config.theme, 'Send a postcard for owner approval.', url.origin, path, url.origin, config.title);
     }
     const items = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND status='approved' AND ${lineageEligibleSQL('i')} ORDER BY created_at DESC,id LIMIT 100`).bind(id).all<ResourceItem>();
     if (tail === '/api/items') return json({ contract: 1, provider: 'guestbook', resource: id, items: items.results.map(item => itemView(item, url, base, row)) });
     if (tail !== '/') return error('Page not found.', 404);
     const state = await invitationState(env, row, current);
-    return html(config.title, `<h1>${escape(config.title)}</h1><p class="lede">${escape(config.intro)}</p>${state === 'open' ? `<p><a class="button" href="${publicBase}/contribute">Leave a postcard</a></p>` : state === 'full' ? '<p>The review queue is full right now. Try again later.</p>' : '<p>Guest postcards are closed for now.</p>'}
-      <section aria-label="Published contributions"><div class="gallery ${config.layout}">${items.results.map(item => `<article><a href="${publicBase}/item/${item.id}"><img src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900" loading="lazy"><h2>${escape(item.caption)}</h2></a><p>${escape(item.author)}${item.synthetic ? ' · Fictional demonstration' : ''}</p></article>`).join('') || '<p>No published moments yet. The owner reviews every contribution before it appears here.</p>'}</div></section>`,
+    const invitation = state === 'open'
+      ? `<a class="button" href="${publicBase}/contribute">Make a postcard</a>`
+      : state === 'full' ? 'The review queue is full right now. Try again later.' : 'Guest postcards are closed for now.';
+    return html(config.title, `<section class="collection-hero" aria-labelledby="collection-title">
+      <div class="collection-copy"><p class="collection-kicker">Here / there · Postcards</p>
+        <h1 id="collection-title">${escape(config.title)}</h1><p class="lede">${escape(config.intro)}</p>
+        <div class="collection-actions">${invitation}${profile}</div>
+        ${state === 'open' ? '<p class="collection-note">Keep the PNG on your device or use a guest code to send it for review.</p>' : ''}
+      </div>
+      <figure><img class="collection-art" src="${base}/brand/herethere-art-v4-960.webp" width="960" height="960" alt="Illustration of an alien pinning a postcard on a wall."></figure>
+    </section>
+    <section class="collection-section" aria-label="Published contributions">
+      <div class="collection-heading"><h2>From the guestbook</h2></div>
+      ${items.results.length ? `<div class="gallery ${config.layout}">${items.results.map(item => `<article><a href="${publicBase}/item/${item.id}"><img src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900" loading="lazy"><h3>${escape(item.caption)}</h3></a><p>${escape(item.author)}${item.synthetic ? ' · Fictional demonstration' : ''}</p></article>`).join('')}</div>` : `<p>No published moments yet. The owner reviews every contribution before it appears here.</p>${loftwah ? `<a href="${base}/#collection">See example postcards</a>` : ''}`}
+    </section>`,
       base, 'guestbook', config.theme, config.intro, url.origin, path, url.origin, config.title);
   } catch {
     return error('This guestbook could not be opened. Try again later.', 503);

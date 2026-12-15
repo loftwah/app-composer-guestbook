@@ -30,7 +30,9 @@
   const canvas = document.querySelector<HTMLCanvasElement>("#postcard-canvas")!;
   const status = document.querySelector<HTMLElement>("#postcard-status")!;
   const fieldset = form.querySelector<HTMLFieldSetElement>("fieldset")!;
-  const button = form.querySelector<HTMLButtonElement>("button")!;
+  const button = form.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  )!;
   const context = canvas.getContext("2d");
   if (!context) {
     status.textContent =
@@ -50,6 +52,7 @@
   const resource = new URL(form.action).pathname.match(
     /\/r\/([a-z0-9-]{6,64})\/api\/guest-postcard$/,
   )?.[1];
+  const save = document.querySelector<HTMLButtonElement>("#save-postcard");
   const contentKey = () =>
     JSON.stringify([
       caption.value.trim().replace(/\s+/gu, " "),
@@ -76,6 +79,7 @@
       : undefined;
   function draw() {
     if (!context) return;
+    if (save) save.disabled = !caption.value.trim();
     const message =
       caption.value.trim().replace(/\s+/gu, " ") ||
       "A little piece of your day…";
@@ -87,7 +91,14 @@
     context.strokeRect(48, 48, 1104, 804);
     context.fillStyle = "#a63d08";
     context.font = "600 28px system-ui";
-    context.fillText("A postcard for the guestbook", 92, 128);
+    context.fillText("HERE  /  THERE", 92, 128);
+    context.fillStyle = "#166054";
+    context.fillRect(981, 78, 135, 116);
+    context.fillStyle = "#f4f0e7";
+    context.font = "600 24px system-ui";
+    context.fillText("POST", 1016, 144);
+    context.fillStyle = "#a63d08";
+    for (let i = 0; i < 3; i++) context.fillRect(847, 130 + i * 20, 146, 3);
     context.fillStyle = "#20241e";
     context.font = "40px system-ui";
     const maxWidth = 1016;
@@ -133,6 +144,14 @@
       1016,
     );
   }
+  save?.addEventListener("click", () => {
+    if (!caption.value.trim()) return;
+    draw();
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/png");
+    link.download = "postcard.png";
+    link.click();
+  });
   form.addEventListener("input", () => {
     sent = false;
     draw();
