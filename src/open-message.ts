@@ -29,8 +29,15 @@ export async function checkMessage(env: ResourceEnv, origin: string, token: unkn
   const claim = async (key: string, expires: number) => env.DB.prepare(
     'INSERT INTO rate_limits(id,n,expires) VALUES(?,1,?) ON CONFLICT(id) DO NOTHING RETURNING n'
   ).bind('message:' + key, expires).first();
-  if (!await claim('form:' + nonce, Number(created) + 3600000)) return bad();
-  if (!await claim('text:' + fingerprint, Date.now() + 86400000))
+  const form = 'form:' + nonce, text = 'text:' + fingerprint;
+  const releaseForm = () => env.DB.prepare('DELETE FROM rate_limits WHERE id=?').bind('message:' + form).run();
+  if (!await claim(form, Number(created) + 3600000)) return bad();
+  if (!await claim(text, Date.now() + 86400000)) {
+    await releaseForm();
     return error('This message was already submitted recently. Please check with the owner before resending.', 409);
-  return null;
+  }
+  // Only a definite refusal can release both reservations. Uncertain storage
+  // acknowledgements retain them so an accepted message cannot be replayed.
+  return () => env.DB.prepare('DELETE FROM rate_limits WHERE id IN (?,?)')
+    .bind('message:' + form, 'message:' + text).run();
 }

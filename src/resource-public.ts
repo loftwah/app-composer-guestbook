@@ -74,57 +74,64 @@ async function submitResourcePostcard(req: Request, env: ResourceEnv, resource: 
   if (raw.consent !== true) return error('Confirm you want to submit this message for possible publication.');
   const caption = text(raw.caption, 160), author = text(raw.author, 60);
   if (!caption || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(caption + author)) return error('Write a short message using ordinary text.');
-  let cleaned;
-  if (open) {
-    const refusal = await checkMessage(env, new URL(req.url).origin, raw.ticket, caption, author);
-    if (refusal) return refusal;
-    // Text-only notes still need a trusted thumbnail for the photo provider.
-    const icon = await env.ASSETS?.fetch(new URL('/brand/herethere-icon-20261018-192.png', req.url));
-    if (!icon?.ok) return error('Cannot prepare the guestbook entry. Please try again later.', 503);
-    cleaned = await sanitisePNG(new Uint8Array(await icon.arrayBuffer()));
-  } else {
-    if (typeof raw.png !== 'string' || raw.png.length > 140000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw.png)) return error('The postcard image is too large or invalid.');
-    cleaned = await sanitisePNG(Uint8Array.from(atob(raw.png), char => char.charCodeAt(0)));
-  }
-  if (cleaned.bytes.length > 100000 || cleaned.width > 1200 || cleaned.height > 900) return error('Use a postcard image up to 1200 × 900 pixels and 100 KB.');
-  if (await limited(req, env, `resource:${resource.id}:guest-submit`, 2)) return error('You can send two messages every 15 minutes. Keep your message and try later.', 429);
-  const day = Math.floor(Date.now() / 86400000);
-  const admitted = await env.DB.prepare('INSERT INTO rate_limits(id,n,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 WHERE n<8 RETURNING n')
-    .bind(`resource:${resource.id}:guest-day:${day}`, (day + 1) * 86400000).first();
-  if (!admitted) return error('Today’s message limit is reached. Keep your message and try tomorrow.', 429);
-  const id = (open ? 'note-' : '') + crypto.randomUUID(), key = resourceMediaKey(resource.id, id);
-  let insertionAttempted = false;
+  const reservation = open ? await checkMessage(env, new URL(req.url).origin, raw.ticket, caption, author) : null;
+  if (reservation instanceof Response) return reservation;
+  let retain = false;
   try {
-    await env.MEDIA.put(key, cleaned.bytes, { httpMetadata: { contentType: 'image/png' } });
-    // The current active configuration and safety controls are authoritative,
-    // even when the visitor opened an older activated configuration URL.
-    insertionAttempted = true;
-    const inserted = await env.DB.prepare(`INSERT INTO guestbook_resource_items(id,resource_id,caption,author,status)
-      SELECT ?,?,?,?,'pending' WHERE EXISTS(
-        SELECT 1 FROM guestbook_resources r JOIN guestbook_resource_configs c ON c.resource_id=r.id AND c.revision=r.active_revision
-        WHERE r.id=? AND r.active_revision=? AND r.visible=1 AND r.paused=0 AND json_extract(c.config_json,'$.guestAccess')='postcards')
-      AND (SELECT COUNT(*) FROM guestbook_resource_items WHERE resource_id=? AND status='pending')<16
-      AND (SELECT COUNT(*) FROM guestbook_resource_items WHERE resource_id=? AND status!='deleted')<200 RETURNING id`)
-      .bind(id, resource.id, caption, author, resource.id, resource.active_revision, resource.id, resource.id).first();
-    if (!inserted) {
-      await env.MEDIA.delete(key);
-      return error('This guestbook is closed or its review queue is full. Keep your message and try later.', 409);
+    let cleaned;
+    if (open) {
+      // Text-only notes still need a trusted thumbnail for the photo provider.
+      const icon = await env.ASSETS?.fetch(new URL('/brand/herethere-icon-20261018-192.png', req.url));
+      if (!icon?.ok) return error('Cannot prepare the guestbook entry. Please try again later.', 503);
+      cleaned = await sanitisePNG(new Uint8Array(await icon.arrayBuffer()));
+    } else {
+      if (typeof raw.png !== 'string' || raw.png.length > 140000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw.png)) return error('The postcard image is too large or invalid.');
+      cleaned = await sanitisePNG(Uint8Array.from(atob(raw.png), char => char.charCodeAt(0)));
     }
-    return json({ id, resource: resource.id, status: 'pending', message: 'Your message is with the owner. It stays private unless they approve it.' }, 201);
-  } catch {
-    if (insertionAttempted) {
-      try {
-        const committed = await env.DB.prepare('SELECT id FROM guestbook_resource_items WHERE resource_id=? AND id=? AND caption=? AND author=?')
-          .bind(resource.id, id, caption, author).first();
-        if (committed) return json({ id, resource: resource.id, status: 'pending', message: 'Your message is with the owner. It stays private unless they approve it.' }, 201);
-      } catch { /* An unavailable reconciliation read cannot prove rollback. */ }
-      // A failed database acknowledgement may follow a committed insert. Keep
-      // its private scoped object while the outcome is unknown; deleting it
-      // would destroy a potentially accepted contribution.
-      return json({ id, resource: resource.id, outcome: 'unknown', message: 'Your message may already be waiting for review. Keep your message and check before sending it again.' }, 503);
+    if (cleaned.bytes.length > 100000 || cleaned.width > 1200 || cleaned.height > 900) return error('Use a postcard image up to 1200 × 900 pixels and 100 KB.');
+    if (await limited(req, env, `resource:${resource.id}:guest-submit`, 2)) return error('You can send two messages every 15 minutes. Keep your message and try later.', 429);
+    const day = Math.floor(Date.now() / 86400000);
+    const admitted = await env.DB.prepare('INSERT INTO rate_limits(id,n,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 WHERE n<8 RETURNING n')
+      .bind(`resource:${resource.id}:guest-day:${day}`, (day + 1) * 86400000).first();
+    if (!admitted) return error('Today’s message limit is reached. Keep your message and try tomorrow.', 429);
+    const id = (open ? 'note-' : '') + crypto.randomUUID(), key = resourceMediaKey(resource.id, id);
+    let insertionAttempted = false;
+    try {
+      await env.MEDIA.put(key, cleaned.bytes, { httpMetadata: { contentType: 'image/png' } });
+      // The current active configuration and safety controls are authoritative,
+      // even when the visitor opened an older activated configuration URL.
+      insertionAttempted = true;
+      retain = true;
+      const inserted = await env.DB.prepare(`INSERT INTO guestbook_resource_items(id,resource_id,caption,author,status)
+        SELECT ?,?,?,?,'pending' WHERE EXISTS(
+          SELECT 1 FROM guestbook_resources r JOIN guestbook_resource_configs c ON c.resource_id=r.id AND c.revision=r.active_revision
+          WHERE r.id=? AND r.active_revision=? AND r.visible=1 AND r.paused=0 AND json_extract(c.config_json,'$.guestAccess')='postcards')
+        AND (SELECT COUNT(*) FROM guestbook_resource_items WHERE resource_id=? AND status='pending')<16
+        AND (SELECT COUNT(*) FROM guestbook_resource_items WHERE resource_id=? AND status!='deleted')<200 RETURNING id`)
+        .bind(id, resource.id, caption, author, resource.id, resource.active_revision, resource.id, resource.id).first();
+      if (!inserted) {
+        retain = false;
+        await env.MEDIA.delete(key);
+        return error('This guestbook is closed or its review queue is full. Keep your message and try later.', 409);
+      }
+      return json({ id, resource: resource.id, status: 'pending', message: 'Your message is with the owner. It stays private unless they approve it.' }, 201);
+    } catch {
+      if (insertionAttempted) {
+        try {
+          const committed = await env.DB.prepare('SELECT id FROM guestbook_resource_items WHERE resource_id=? AND id=? AND caption=? AND author=?')
+            .bind(resource.id, id, caption, author).first();
+          if (committed) return json({ id, resource: resource.id, status: 'pending', message: 'Your message is with the owner. It stays private unless they approve it.' }, 201);
+        } catch { /* An unavailable reconciliation read cannot prove rollback. */ }
+        // A failed database acknowledgement may follow a committed insert. Keep
+        // its private scoped object while the outcome is unknown; deleting it
+        // would destroy a potentially accepted contribution.
+        return json({ id, resource: resource.id, outcome: 'unknown', message: 'Your message may already be waiting for review. Keep your message and check before sending it again.' }, 503);
+      }
+      try { await env.MEDIA.delete(key); } catch { /* No item grants access to an uncommitted object. */ }
+      return error('The message could not be stored. Keep your message and check before retrying.', 503);
     }
-    try { await env.MEDIA.delete(key); } catch { /* No item grants access to an uncommitted object. */ }
-    return error('The postcard could not be stored. Keep your message and check before retrying.', 503);
+  } finally {
+    if (reservation && !retain) await reservation();
   }
 }
 
@@ -152,8 +159,13 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
     if (tail === '/api/guest-postcard' && req.method === 'POST') return await submitResourcePostcard(req, env, row, current);
     if (req.method !== 'GET') return error('This public route is read-only.', 405);
     if (tail === '/' && revision === null) return new Response(null, { status: 302, headers: { Location: publicBase + '/', 'Cache-Control': 'no-store' } });
-    if (tail === '/api/invitation')
-      return json({ contract: 1, provider: 'guestbook', resource: id, invitation: await invitationFor(env, row, current, url, base) });
+    if (tail === '/api/invitation') {
+      const invitation = await invitationFor(env, row, current, url, base);
+      const response = json({ contract: 1, provider: 'guestbook', resource: id, invitation });
+      response.headers.set('Guestbook-Submission', !invitation.accepts ? 'closed' :
+        openMessages(env, row) ? 'submit-message' : 'submit-postcard');
+      return response;
+    }
     const media = tail.match(/^\/media\/([a-z0-9-]{6,64})$/);
     if (media) {
       const item = await env.DB.prepare(`SELECT id FROM guestbook_resource_items i WHERE resource_id=? AND id=? AND status='approved' AND ${lineageEligibleSQL('i')}`).bind(id, media[1]!).first();

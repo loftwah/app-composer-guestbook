@@ -616,6 +616,9 @@ for (const base of ['', '/guestbook']) test('open notes stay private, reject spa
     const path = '/r/' + resourceA;
     const form = async (id = resourceA) => (await f.request('/r/' + id + '/contribute', null, {owner:false})).text();
     assert.match(await form(resourceB), /name="code"/);
+    const mode = async id => (await f.request('/r/' + id + '/api/invitation', null, {owner:false})).headers.get('Guestbook-Submission');
+    assert.equal(await mode(resourceA), 'submit-message');
+    assert.equal(await mode(resourceB), 'submit-postcard');
     const page = await form();
     assert.doesNotMatch(page, /name="code"|Guest code/);
     const token = html => html.match(/name="ticket" value="([^"]+)"/)[1];
@@ -630,6 +633,10 @@ for (const base of ['', '/guestbook']) test('open notes stay private, reject spa
     assert.equal((await send({...fields, caption:'https://example.com'})).status, 400);
     assert.equal((await send({...fields, ticket:fields.ticket.slice(1)})).status, 403);
     assert.equal(f.objects.size, 0);
+    const assets = f.env.ASSETS;
+    f.env.ASSETS = undefined;
+    assert.equal((await send(fields, '192.0.2.20')).status,503);
+    f.env.ASSETS = assets;
     const browser = postcardBrowser('https://guestbook.example.test' + base + path + '/api/guest-postcard',
       async (_, options) => send(JSON.parse(options.body), '192.0.2.21'), ticket);
     browser.input('caption', fields.caption);
@@ -655,6 +662,7 @@ for (const base of ['', '/guestbook']) test('open notes stay private, reject spa
     Date.now = () => now() + 3700000;
     assert.equal((await send({...fields,ticket:expired},'192.0.2.24')).status,403);
     f.sqlite.prepare('UPDATE guestbook_resources SET paused=1 WHERE id=?').run(resourceA);
+    assert.equal(await mode(resourceA),'closed');
     assert.equal((await send(fields)).status,403);
   } finally {Date.now = now; f.close();}
 });

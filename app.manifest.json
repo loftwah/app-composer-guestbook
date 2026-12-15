@@ -28,7 +28,7 @@
     "operations": [
       {
         "name": "read-invitation",
-        "description": "Read one visitor book's current invitation state, contribution limits and exact form paths. It never returns the guest code or private media.",
+        "description": "Read the current invitation, limits and form URL. The Guestbook-Submission response header names the available operation or says closed.",
         "kind": "read",
         "method": "GET",
         "path": "/r/:resource/api/invitation",
@@ -37,7 +37,7 @@
           "none"
         ],
         "confirmation": false,
-        "verified": "2026-11-06"
+        "verified": "2026-12-15"
       },
       {
         "name": "list-public-items",
@@ -54,7 +54,7 @@
       },
       {
         "name": "submit-postcard",
-        "description": "Submit one short postcard for owner review. Requires the app-issued guest code, explicit consent and a browser-rendered PNG; it cannot publish, moderate or read private records.",
+        "description": "For coded invitations only, submit a message and a browser-rendered PNG for private owner review.",
         "kind": "effect",
         "method": "POST",
         "path": "/r/:resource/api/guest-postcard",
@@ -64,7 +64,21 @@
           "consent"
         ],
         "confirmation": true,
-        "verified": "2026-11-07"
+        "verified": "2026-12-15"
+      },
+      {
+        "name": "submit-message",
+        "description": "For text invitations only, use the current form to submit a short message and optional name for private review. No media uploads.",
+        "kind": "effect",
+        "method": "POST",
+        "path": "/r/:resource/api/guest-postcard",
+        "availability": "guest-invitation",
+        "requires": [
+          "guest-form-ticket",
+          "consent"
+        ],
+        "confirmation": true,
+        "verified": "2026-12-15"
       }
     ]
   },
