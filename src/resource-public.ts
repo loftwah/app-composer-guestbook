@@ -18,6 +18,14 @@ interface ResourceItem {
   revision: number;
   synthetic: number;
 }
+
+// Notes keep the provider thumbnail for integrations. On the wall the message
+// itself is the content, and the generic app icon is never a visitor photo.
+function entryLabel(item: ResourceItem) {
+  const label = item.synthetic ? 'Fictional example' : item.id.startsWith('note-') ? 'Message' : '';
+  return label ? `<span class="entry-label">${label}</span>` : '';
+}
+
 // Contribution availability belongs to the resource and its current active
 // configuration. It is a small, versioned public contract so a composed app can
 // offer the real guestbook form only while that guestbook accepts postcards.
@@ -177,7 +185,14 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
       const item = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND id=? AND status='approved' AND ${lineageEligibleSQL('i')}`).bind(id, detail[2]!).first<ResourceItem>();
       if (!item) return error('This contribution is not public.', 404);
       if (detail[1] === 'api/items') return json(itemView(item, url, base, row));
-      return html(item.caption, `<a href="${publicBase}/">Back to ${escape(config.title)}</a><h1>${escape(item.caption)}</h1>${item.id.startsWith('note-') ? '' : `<img class="detail-media" src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900">`}<p>${escape(item.author)}</p>`, base, 'guestbook', config.theme, item.caption, url.origin, path, url.origin, config.title);
+      const message = item.id.startsWith('note-');
+      const title = item.synthetic ? `Fictional example · ${item.caption}` : item.caption;
+      return html(title, `<a href="${publicBase}/#collection">Back to ${escape(config.title)}</a>
+        <article class="entry-detail${message ? ' guest-note' : ''}">
+          ${entryLabel(item)}<h1>${escape(item.caption)}</h1>
+          ${message ? '' : `<img class="detail-media" src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900">`}
+          <p>${escape(item.author)}</p>
+        </article>`, base, 'guestbook', config.theme, item.caption, url.origin, path, url.origin, config.title);
     }
     if (tail === '/contribute') {
       const state = await invitationState(env, row, current);
@@ -201,9 +216,20 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
       </div>
       <figure><img class="collection-art" src="${base}/brand/herethere-art-v4-960.webp" width="960" height="960" alt="Illustration of an alien pinning a postcard on a wall."></figure>
     </section>
-    <section class="collection-section" aria-label="Published contributions">
+    <section class="collection-section" id="collection" aria-label="Published contributions">
       <div class="collection-heading"><h2>From the guestbook</h2></div>
-      ${items.results.length ? `<div class="gallery ${config.layout}">${items.results.map(item => `<article><a href="${publicBase}/item/${item.id}"><img src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900" loading="lazy"><h3>${escape(item.caption)}</h3></a><p>${escape(item.author)}${item.synthetic ? ' · Fictional demonstration' : ''}</p></article>`).join('')}</div>` : `<p>No messages have been published yet.</p>${loftwah ? `<a href="${base}/#collection">See sample messages</a>` : ''}`}
+      ${items.results.length > 1 ? `<div class="gallery-controls"><label>Find a message or postcard<input id="gallery-search" type="search" placeholder="Words or name" autocomplete="off"></label></div>
+        <p id="gallery-count" class="small" role="status" aria-live="polite"></p>
+        <p id="gallery-empty" class="gallery-empty" hidden>No matches. Try a different word or name.</p>` : ''}
+      ${items.results.length ? `<div class="gallery ${config.layout}">${items.results.map(item => {
+        const message = item.id.startsWith('note-');
+        return `<article data-gallery-item${message ? ' class="guest-note"' : ''}>
+          <a href="${publicBase}/item/${item.id}">
+            ${message ? '' : `<img src="${resourceBase}/media/${item.id}" alt="${escape(item.caption)}" width="1200" height="900" loading="lazy">`}
+            ${entryLabel(item)}<h3>${escape(item.caption)}</h3>
+          </a><p>${escape(item.author)}</p>
+        </article>`;
+      }).join('')}</div>` : `<p>No messages have been published yet.</p>${loftwah ? `<a href="${base}/#collection">See sample messages</a>` : ''}`}
     </section>`,
       base, 'guestbook', config.theme, config.intro, url.origin, path, url.origin, config.title);
   } catch {
