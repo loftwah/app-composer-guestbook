@@ -262,3 +262,55 @@ for (const base of ['', '/guestbook']) test('owner capacity check is opt-in and 
     assert.equal(degraded.items.length,19);
   } finally { f.sqlite.close(); }
 });
+
+for (const base of ["", "/guestbook"]) test("owner-only limits isolate a full queue without exporting personal records " + (base || "standalone"), async () => {
+  const f = fixture(base);
+  const owner = f.env.OWNER_API_TOKEN;
+  const check = (token, method="GET",accept="application/json") => worker.fetch(
+    new Request("https://guestbook.example.test" + base + "/owner/postcard-limits?query=private-value",{
+      method,headers:{Accept:accept,...(token?{Authorization:"Bearer "+token}:{})}
+    }), f.env);
+  try {
+    await f.configure();
+    for(const token of [undefined,"hunter2","unrelated-owner"]) {
+      const response=await check(token);
+      assert.equal(response.status,401);
+      assert.match(response.headers.get("Cache-Control"),/private, no-store/);
+      assert.doesNotMatch(await response.text(),/pending|daily|enabled|capture/);
+    }
+    assert.equal((await check(owner,"POST")).status,405);
+    const insert=f.sqlite.prepare("INSERT INTO photos(id,caption,author,status) VALUES(?,?,?,?)");
+    for(let i=0;i<16;i++)insert.run("secret-id-"+i,"secret-message","secret-author","pending");
+    assert.equal((await f.request("/api/guest-postcard",postcard())).status,409);
+    const before=f.sqlite.prepare("SELECT total_changes() AS n").get().n;
+    const page=await check(owner,"GET","text/html");
+    assert.equal(page.status,200);
+    assert.match(page.headers.get("Cache-Control"),/private, no-store/);
+    assert.equal(page.headers.get("Referrer-Policy"),"no-referrer");
+    assert.match(page.headers.get("X-Robots-Tag"),/noindex/);
+    const text=await page.text();
+    assert.doesNotMatch(text,/secret-|hunter2|fictional-private|private-value|Fictional only|api\/export/i);
+    const encoded=text.match(/href="data:application\/json;charset=utf-8,([^"]+)"/)[1];
+    const file=JSON.parse(decodeURIComponent(encoded));
+    assert.deepEqual(file,{version:1,app:"guestbook",operation:"postcard-limits",resource:"gallery",
+      deployment:base?"mounted":"standalone",revision:"f".repeat(40),capture:file.capture,observedAt:file.observedAt,
+      enabled:true,paused:false,pending:16,stored:16,daily:1,limits:{pending:16,stored:200,daily:8},
+      reasons:["The review queue is full. Review pending contributions before asking visitors to retry."]});
+    assert.match(file.capture,/^[a-f0-9-]{36}$/);
+    const response=await check(owner);
+    assert.match(response.headers.get("Cache-Control"),/private, no-store/);
+    const report=await response.json();
+    assert.notEqual(file.capture,report.capture);
+    assert.deepEqual(report,{...file,capture:report.capture,observedAt:report.observedAt});
+    assert.equal(f.sqlite.prepare("SELECT total_changes() AS n").get().n,before);
+    assert.equal((await f.request("/api/moderate",{id:"secret-id-0",status:"hidden",revision:1},{token:owner})).status,200);
+    assert.deepEqual((await (await check(owner)).json()).reasons,[]);
+    assert.equal((await f.request("/api/guest-postcard",postcard())).status,201);
+    f.env.OWNER_STUDIO_URL="https://workspace.example.test/admin";
+    assert.equal((await f.request("/owner",null,{token:owner})).status,302);
+    assert.equal((await check()).status,401);
+    f.sqlite.exec("DROP TABLE rate_limits");
+    assert.equal((await check(owner)).status,503);
+    assert.doesNotMatch(await (await check(owner,"GET","text/html")).text(),/data:application|secret-|has room/);
+  }finally{f.sqlite.close()}
+});

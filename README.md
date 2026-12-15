@@ -50,6 +50,14 @@ The owner sets `guestAccess` to `postcards` (or back to `closed`) through the ex
 
 Bounds: six attempts per IP-derived connection bucket per 15 minutes, two valid submissions per bucket, eight admitted submissions globally per UTC day, sixteen pending review items and the existing 200-item gallery cap. Failed storage/admission attempts can consume a daily slot; retries are explicit. These are abuse/storage bounds, not distinct-person counts. Existing owner photos/data/configuration stay in their app-owned D1/R2; no schema migration is needed. The default and earlier clients keep submissions closed unless the owner explicitly activates them. Browser/production qualification and Composer source-pin promotion remain separate from source tests.
 
+### Check postcard limits
+
+In the independent studio, choose **Check postcard limits**. Check the number waiting for review, the total stored and the slots used since midnight UTC. If the queue is full, open **Review contributions**, review each message on its merits and check again. A full daily allowance resets at midnight UTC. A failed upload can consume a slot.
+
+**Download support report** saves that check as private JSON. It includes the counts, limits, guest access and pause flags, capture time and ID, source revision and deployment mode. It leaves out messages, names, images, guest codes and account credentials. Keep the file private. This check covers the main gallery only. It does not test individual visitor limits, invitation-based collections or photo uploads.
+
+For an existing authenticated owner client, request `GET /owner/postcard-limits` with `Accept: application/json` to read a fresh report directly. Prefix the path with the app mount where applicable. Each check has its own capture ID. Missing authority returns 401. An unavailable count returns 503. This installation keeps its normal `/owner` redirect to the Composer editor, which has its own limits view.
+
 ## Public sharing and link presentation
 
 MP direction, 16 October 2026: links use no underlines and retain visible keyboard focus. Page, Open Graph and X titles/descriptions agree; the app serves an explicit large-image card with dimensions, type and alt text. The normal release checks live public HTML and JPEG dimensions with a marked Twitterbot user-agent probe. Actual X rendering is a separate observation; a probe alone does not establish it.

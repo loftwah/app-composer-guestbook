@@ -19,6 +19,7 @@ import {
 } from "./common.ts";
 import { sanitisePNG } from "./png.ts";
 import {guestDefaults, postcardCapacity, submitPostcard} from "./guest.ts";
+import { ownerPostcardLimits } from "./postcard-limits.ts";
 import { postcardForm } from "./postcard-form.ts";
 import { resourceEnabled, resourceRoutes, type ResourceEnv } from './resources.ts';
 import { purgeEnquiries } from './enquiry-store.ts';
@@ -47,6 +48,18 @@ const app = {
         path = u.pathname.slice(base.length) || "/";
       if (path === "/__composer/member") return error("Page not found", 404);
       const owner = await authorised(req, env, "guestbook_session");
+      if (path === "/owner/postcard-limits") {
+        const response = !owner
+          ? error("Owner sign-in required", 401)
+          : req.method !== "GET"
+            ? error("Use GET to check postcard limits.", 405)
+            : await ownerPostcardLimits(req, env, base, BUILD_SHA);
+        response.headers.set("Cache-Control", "private, no-store, max-age=0");
+        response.headers.set("X-Robots-Tag", "noindex, nofollow");
+        response.headers.set("Referrer-Policy", "no-referrer");
+        response.headers.set("Vary", "Accept, Cookie, Authorization");
+        return response;
+      }
       const resource = await resourceRoutes(req, env, base, path, BUILD_SHA);
       if (resource) return resource;
       const common = await commonAPI(req, env, path, base, "guestbook_session");
@@ -250,7 +263,7 @@ const app = {
         ).all();
         return html(
           String(config.title),
-          `<h1>The guestbook studio.</h1><p>Approval makes a contribution public. Hiding or deletion revokes all controlled media and Showcase paths on the next request. Downloaded copies cannot be recalled.</p><div class="row"><button id="logout" class="secondary">Sign out</button><a href="${base}/api/export">Export gallery metadata</a></div><p role="status" aria-live="polite" class="message"></p><p><a class="button" href="#review">Review contributions (${results.filter(p => p.status === "pending").length} pending)</a></p>${configForm(config)}<p>Guest postcards: ${config.guestAccess === "postcards" ? (config.submissionsPaused ? "paused" : "open, pending approval") : "closed"}. The guest code never grants owner access.</p><h2>Add a moment</h2><form id="upload"><label>Image<input type="file" name="image" accept="image/*" required></label><p class="small">Your browser removes metadata and resizes to 1200 pixels. The server independently validates a PNG up to 1 MB.</p><label>Image description<input name="caption" maxlength="160" required></label><label>Name or alias (optional)<input name="author" maxlength="60"></label><label><input name="consent" type="checkbox" required style="display:inline;width:auto"> I have permission to publish this image.</label><button>Submit for review</button></form><h2 id="review">Review contributions</h2><p>Check the full image, message and name before publishing. Pending entries appear first.</p><label id="pending-filter" style="padding-block:12px;cursor:pointer" hidden><input type="checkbox" id="pending-only" style="display:inline;width:auto"> Only show pending entries</label><p id="nothing-pending" hidden>No entries are waiting for review.</p><div class="gallery">${results.map((p: any) => `<article data-review-state="${escape(p.status)}"><img src="${base}/media/${escape(p.id)}" alt="${escape(p.caption)}" loading="lazy" style="object-fit:contain;height:auto"><h3>${escape(p.caption)}</h3><p>${escape(p.author || "No name supplied")}${p.synthetic ? " · Fictional demonstration" : ""}</p><span class="badge">${escape(p.status)}</span><div class="row">${["approved", "hidden", "rejected", "deleted"].map((status) => `<button data-id="${escape(p.id)}" data-revision="${p.revision}" data-status="${status}" class="secondary">${({ approved: "Publish", hidden: "Hide", rejected: "Reject", deleted: "Delete" } as any)[status]}</button>`).join("")}</div><p data-review-result role="status"></p></article>`).join("")}</div>${client(base, "guestbook_session")}`,
+          `<h1>The guestbook studio.</h1><p>Approval makes a contribution public. Hiding or deletion revokes all controlled media and Showcase paths on the next request. Downloaded copies cannot be recalled.</p><div class="row"><button id="logout" class="secondary">Sign out</button><a href="${base}/api/export">Export gallery metadata</a><a href="${base}/owner/postcard-limits">Check postcard limits</a></div><p role="status" aria-live="polite" class="message"></p><p><a class="button" href="#review">Review contributions (${results.filter(p => p.status === "pending").length} pending)</a></p>${configForm(config)}<p>Guest postcards: ${config.guestAccess === "postcards" ? (config.submissionsPaused ? "paused" : "open, pending approval") : "closed"}. The guest code never grants owner access.</p><h2>Add a moment</h2><form id="upload"><label>Image<input type="file" name="image" accept="image/*" required></label><p class="small">Your browser removes metadata and resizes to 1200 pixels. The server independently validates a PNG up to 1 MB.</p><label>Image description<input name="caption" maxlength="160" required></label><label>Name or alias (optional)<input name="author" maxlength="60"></label><label><input name="consent" type="checkbox" required style="display:inline;width:auto"> I have permission to publish this image.</label><button>Submit for review</button></form><h2 id="review">Review contributions</h2><p>Check the full image, message and name before publishing. Pending entries appear first.</p><label id="pending-filter" style="padding-block:12px;cursor:pointer" hidden><input type="checkbox" id="pending-only" style="display:inline;width:auto"> Only show pending entries</label><p id="nothing-pending" hidden>No entries are waiting for review.</p><div class="gallery">${results.map((p: any) => `<article data-review-state="${escape(p.status)}"><img src="${base}/media/${escape(p.id)}" alt="${escape(p.caption)}" loading="lazy" style="object-fit:contain;height:auto"><h3>${escape(p.caption)}</h3><p>${escape(p.author || "No name supplied")}${p.synthetic ? " · Fictional demonstration" : ""}</p><span class="badge">${escape(p.status)}</span><div class="row">${["approved", "hidden", "rejected", "deleted"].map((status) => `<button data-id="${escape(p.id)}" data-revision="${p.revision}" data-status="${status}" class="secondary">${({ approved: "Publish", hidden: "Hide", rejected: "Reject", deleted: "Delete" } as any)[status]}</button>`).join("")}</div><p data-review-result role="status"></p></article>`).join("")}</div>${client(base, "guestbook_session")}`,
           base,
           "guestbook",
           String(config.theme),
