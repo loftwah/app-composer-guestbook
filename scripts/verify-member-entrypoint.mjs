@@ -165,7 +165,9 @@ try {
   const invoke = (worker, token = memberToken, body = envelope) =>
     worker.fetch(target + "/__composer/member", {
       method: "POST",
-      headers: headers(token),
+      // A denied request can close its socket before workerd reads the
+      // POST body. Do not share that connection with the next caller.
+      headers: { ...headers(token), Connection: "close" },
       body: JSON.stringify(body),
     });
   assert.equal(
