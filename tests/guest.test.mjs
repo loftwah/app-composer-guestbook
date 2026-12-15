@@ -226,3 +226,39 @@ for (const base of ['', '/guestbook']) test('a stale review cannot publish or de
     assert.equal((await f.request('/media/' + id)).status, 200);
   } finally { f.sqlite.close(); }
 });
+
+for (const base of ['', '/guestbook']) test('owner capacity check is opt-in and read-only, '+(base||'standalone'), async () => {
+  const f = fixture(base);
+  const check = (token, version='1') => worker.fetch(new Request('https://guestbook.example.test'+base+'/api/export', {
+    headers: {'X-Guestbook-Capacity': version, ...(token ? {Authorization:'Bearer '+token} : {})},
+  }), f.env);
+  try {
+    await f.configure();
+    const owner = f.env.OWNER_API_TOKEN;
+    for (const token of [undefined,'hunter2']) assert.equal((await check(token)).status, 401);
+    for (const version of ['', '2']) assert.equal('capacity' in await (await check(owner, version)).json(), false);
+    const insert = f.sqlite.prepare('INSERT INTO photos(id, caption, author, status) VALUES(?,?,?,?)');
+    for (let i=0; i<16; i++) insert.run(String(i),'fictional message','fictional name','pending');
+    insert.run('hidden','private','guest','hidden');
+    insert.run('deleted','private','guest','deleted');
+    assert.equal((await f.request('/api/guest-postcard',postcard())).status,409);
+    const before = f.sqlite.prepare('SELECT total_changes() AS n').get().n;
+    const {capacity:c} = await (await check(owner)).json();
+    assert.equal(f.sqlite.prepare('SELECT total_changes() AS n').get().n,before);
+    assert.deepEqual(c, {
+      version:1,revision:'f'.repeat(40),capture:c.capture,observedAt:c.observedAt,
+      enabled:true,paused:false,pending:16,stored:17,daily:1,limits:{daily:8,pending:16,stored:200},
+    });
+    assert.equal(new Date(c.observedAt).toISOString(),c.observedAt);
+    assert.match(c.capture,/^[0-9a-f-]{36}$/);
+    assert.equal((await f.request('/api/moderate',{id:'1',status:'hidden',revision:1},{token:owner})).status,200);
+    assert.equal((await f.request('/api/guest-postcard',postcard())).status,201);
+    const after = (await (await check(owner)).json()).capacity;
+    assert.notEqual(after.capture,c.capture);
+    assert.deepEqual([after.pending,after.stored,after.daily],[16,18,2]);
+    f.sqlite.exec('DROP TABLE rate_limits');
+    const degraded = await (await check(owner)).json();
+    assert.equal(degraded.capacity,null);
+    assert.equal(degraded.items.length,19);
+  } finally { f.sqlite.close(); }
+});

@@ -1,6 +1,26 @@
 import {error, json, limited, readJSON, settings, text, type BaseEnv} from './common.ts';
 import {sanitisePNG} from './png.ts';
 
+export const guestLimits = {daily:8, pending:16, stored:200} as const;
+
+// An owner can check the shared limits without starting an admission, opening
+// media, reading enquiry records or writing a test submission.
+export async function postcardCapacity(env: BaseEnv, config: Record<string,unknown>, revision: string) {
+  const now = Date.now();
+  const day = Math.floor(now / 86400000);
+  const counts = await env.DB.prepare(`SELECT
+    (SELECT COUNT(*) FROM photos WHERE status='pending') AS pending,
+    (SELECT COUNT(*) FROM photos WHERE status!='deleted') AS stored,
+    COALESCE((SELECT n FROM rate_limits WHERE id=?), 0) AS daily`)
+    .bind('guest-day:' + day).first<{ pending:number; stored:number; daily:number }>();
+  if (!counts) return null;
+  return {
+    version: 1, revision, capture: crypto.randomUUID(), observedAt: new Date(now).toISOString(),
+    enabled: config.guestAccess === 'postcards', paused: !!config.submissionsPaused,
+    pending: counts.pending, stored: counts.stored, daily: counts.daily, limits: guestLimits,
+  };
+}
+
 export const guestDefaults = {guestAccess: 'closed'};
 // A public puzzle, never an owner credential. Authorisation is the route's narrow capability.
 export const guestCode = 'hunter2';
@@ -33,7 +53,7 @@ export async function submitPostcard(req: Request, env: GuestEnv) {
   const day = Math.floor(Date.now() / 86400000);
   // Atomic admission caps all guests together. Failed storage attempts consume a slot, never retry themselves.
   const admission = await env.DB.prepare(
-    'INSERT INTO rate_limits(id,n,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 WHERE n<8 RETURNING n',
+    `INSERT INTO rate_limits(id,n,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 WHERE n<${guestLimits.daily} RETURNING n`,
   ).bind('guest-day:' + day, (day + 1) * 86400000).first();
   if (!admission) return error('Today’s postcard limit is reached. Keep your message and try tomorrow.', 429);
   const id = crypto.randomUUID(), key = 'photos/' + id + '.png';
@@ -44,8 +64,8 @@ export async function submitPostcard(req: Request, env: GuestEnv) {
       SELECT ?,?,?,'pending' WHERE
       EXISTS(SELECT 1 FROM settings WHERE id='config' AND json_extract(value,'$.guestAccess')='postcards'
         AND COALESCE(json_extract(value,'$.submissionsPaused'),0)=0)
-      AND (SELECT COUNT(*) FROM photos WHERE status='pending')<16
-      AND (SELECT COUNT(*) FROM photos WHERE status!='deleted')<200 RETURNING id`)
+      AND (SELECT COUNT(*) FROM photos WHERE status='pending')<${guestLimits.pending}
+      AND (SELECT COUNT(*) FROM photos WHERE status!='deleted')<${guestLimits.stored} RETURNING id`)
       .bind(id, caption, author).first();
     if (!inserted) {
       await env.MEDIA.delete(key);

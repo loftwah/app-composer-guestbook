@@ -18,7 +18,7 @@ import {
   type BaseEnv,
 } from "./common.ts";
 import { sanitisePNG } from "./png.ts";
-import {guestDefaults, submitPostcard} from "./guest.ts";
+import {guestDefaults, postcardCapacity, submitPostcard} from "./guest.ts";
 import { postcardForm } from "./postcard-form.ts";
 import { resourceEnabled, resourceRoutes, type ResourceEnv } from './resources.ts';
 import { purgeEnquiries } from './enquiry-store.ts';
@@ -218,10 +218,15 @@ const app = {
       if (path === "/api/export" && req.method === "GET") {
         if (!owner) return error("Owner sign-in required", 401);
         const { results } = await env.DB.prepare("SELECT * FROM photos").all();
+        const config = await settings(env, defaults);
+        const capacity = req.headers.get("X-Guestbook-Capacity") === "1"
+          ? await postcardCapacity(env, config, BUILD_SHA).catch(() => null)
+          : undefined;
         return json({
           contract: 1,
           dataVersion: 1,
-          config: await settings(env, defaults),
+          config,
+          capacity,
           items: results,
           mediaPolicy:
             "Private R2; export media separately through an authorised owner request.",
