@@ -1,4 +1,4 @@
-import { enquiryValues } from "./enquiry-model.ts";
+import { enquiryValues, enquiryRecipient } from "./enquiry-model.ts";
 
 export const enquiryContract = 1 as const;
 export const enquiryRetentionDays = 30;
@@ -28,6 +28,7 @@ export interface EnquirySubmission {
   intent: string;
   values: Record<string, unknown>;
   consent: true;
+  reply?: { version: 2; recipient: string; consent: true } | null;
 }
 
 export class EnquiryError extends Error {
@@ -133,9 +134,20 @@ export async function enquiryScopeKey(scope: EnquiryScope) {
           ].join("\0"),
       );
 }
-export function enquirySubmission(value: unknown): EnquirySubmission {
-  enquiryKeys(value, ["contract", "intent", "values", "consent"]);
-  if (value.contract !== enquiryContract || !enquiryIntent(value.intent))
+export const replyPurpose =
+  "I agree to receive a direct email reply about this brief within 30 days. No marketing.";
+export function enquirySubmission(
+  value: unknown,
+  formVersion: 1 | 2 = 1,
+): EnquirySubmission {
+  enquiryKeys(value, [
+    "contract",
+    "intent",
+    "values",
+    "consent",
+    ...(formVersion === 2 ? ["reply"] : []),
+  ]);
+  if (value.contract !== formVersion || !enquiryIntent(value.intent))
     throw new EnquiryError("Use this form’s private enquiry intent.");
   if (value.consent !== true)
     throw new EnquiryError(
@@ -155,5 +167,22 @@ export function enquirySubmission(value: unknown): EnquirySubmission {
     throw new EnquiryError(
       "Keep the private brief within 10 KB of text. Your input is retained.",
     );
-  return { intent: value.intent, values, consent: true };
+  const result: EnquirySubmission = {
+    intent: value.intent,
+    values,
+    consent: true,
+  };
+  if (formVersion === 2) {
+    result.reply = null;
+    if (value.reply !== null) {
+      enquiryKeys(value.reply, ["version", "recipient", "consent"]);
+      const { version, recipient, consent } = value.reply;
+      if (version !== 2 || consent !== true || !enquiryRecipient(recipient))
+        throw new EnquiryError(
+          "Enter an email address and agree to a reply, or leave the reply option off.",
+        );
+      result.reply = { version, recipient, consent };
+    }
+  }
+  return result;
 }

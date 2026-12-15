@@ -1,7 +1,10 @@
+import { resourceRestoreEligibleSQL } from "./resource-lineage.ts";
 import { escape, html, json, limited, readJSON } from "./common.ts";
 import type { ResourceEnv } from "./resources.ts";
 import {
   EnquiryError,
+  enquiryID,
+  replyPurpose,
   enquiryKeys,
   enquiryScope,
   enquiryScopeKey,
@@ -35,7 +38,10 @@ function metadata(
 ) {
   return {
     contract: 1,
-    format: "guestbook.enquiry-form/v1",
+    format:
+      scope?.form_version === 2
+        ? "guestbook.enquiry-form/v2"
+        : "guestbook.enquiry-form/v1",
     source,
     open,
     scope: scope
@@ -50,7 +56,7 @@ function metadata(
     receiptDays: 35,
     delivery: "private-workspace-only",
     notifications: false,
-    contacts: false,
+    contacts: scope?.form_version === 2,
     uploads: false,
   };
 }
@@ -141,7 +147,7 @@ async function send(
   target: string,
   value: unknown,
 ) {
-  const submission = enquirySubmission(value);
+  const submission = enquirySubmission(value, scope.form_version);
   if (await limited(req, env, `enquiry:${scope.resource_id}:delivery`, 2))
     throw new EnquiryError(
       "Two delivery attempts is enough for now. Keep your brief and check its receipt.",
@@ -220,11 +226,14 @@ export async function publicEnquiryRoutes(
           source,
           target,
           String(config.title ?? "Here / there"),
+          scope.form_version,
         ),
         base,
         "guestbook",
         config.theme === "midnight" ? "midnight" : "daylight",
-        "Send a private project brief. No contact details, notifications or publication.",
+        scope.form_version === 2
+          ? "Send a private project brief with an optional email reply."
+          : "Send a private project brief. No contact details, notifications or publication.",
         env.PUBLIC_ORIGIN,
         path,
         env.PUBLIC_ORIGIN,
@@ -251,6 +260,19 @@ export async function publicEnquiryRoutes(
   }
 }
 
+// Called only after authenticating the connection and its current resource.
+// A scope switch, pause, withdrawal or changed restore source stops reply access.
+const replyAllowed = `EXISTS(SELECT 1 FROM guestbook_enquiry_scopes s
+  JOIN guestbook_resources r ON r.id=s.resource_id
+  JOIN guestbook_resource_configs c ON c.resource_id=r.id AND c.revision=s.configuration_revision
+  WHERE s.resource_id=e.resource_id AND s.scope_key=e.scope_key AND s.configuration_revision=e.configuration_revision
+  AND s.revision=json_extract(e.reply_json,'$.scopeRevision') AND s.enabled=1 AND s.form_version=2 AND (s.kind!='standalone' OR r.active_revision=s.configuration_revision)
+  AND r.visible=1 AND r.paused=0 AND c.activated_at IS NOT NULL AND ${resourceRestoreEligibleSQL("r")})`;
+const replyState = `CASE WHEN e.status='deleted' THEN 'erased'
+  WHEN e.status='expired' OR e.expires_at<=CURRENT_TIMESTAMP THEN 'expired'
+  WHEN e.status='rejected' OR e.values_json IS NULL THEN 'erased'
+  WHEN e.reply_json IS NULL THEN 'missing'
+  WHEN ${replyAllowed} THEN 'available' ELSE 'closed' END`;
 export async function ownedEnquiryRoutes(
   req: Request,
   env: ResourceEnv,
@@ -279,21 +301,56 @@ export async function ownedEnquiryRoutes(
         );
       }
       if (tail === "export") {
-        if (url.search)
-          throw new EnquiryError("This export accepts no filters.");
+        const replies = req.headers.get("X-Guestbook-Reply-Consent") === "2";
+        const item = url.searchParams.get("replyStatus");
+        if (url.search) {
+          if (
+            !replies ||
+            !enquiryID(item) ||
+            [...url.searchParams].length !== 1
+          )
+            throw new EnquiryError(
+              "Choose one private enquiry to check reply consent.",
+            );
+          const check = await env.DB.prepare(
+            `SELECT ${replyState} AS reason FROM guestbook_enquiries e WHERE resource_id=? AND id=?`,
+          )
+            .bind(id, item)
+            .first<{ reason: string }>();
+          await coherent(env, context);
+          if (!check)
+            throw new EnquiryError("This enquiry is unavailable.", 404);
+          return json({ contract: 1, id: item, reason: check.reason });
+        }
         const rows = await env.DB.prepare(
-          "SELECT id,scope_key,configuration_revision,provenance_json,model_version,producer_source,values_json,consent_version,consent_at,status,revision,created_at,expires_at FROM guestbook_enquiries WHERE resource_id=? AND values_json IS NOT NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY created_at DESC,id LIMIT 200",
+          `SELECT id,scope_key,configuration_revision,provenance_json,model_version,producer_source,values_json,consent_version,consent_at,status,revision,created_at,expires_at
+          ${replies ? `,CASE WHEN (${replyState})='available' THEN json_extract(reply_json,'$.recipient') END AS recipient` : ""}
+          FROM guestbook_enquiries e WHERE resource_id=? AND values_json IS NOT NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY created_at DESC,id LIMIT 200`,
         )
           .bind(id)
           .all<Record<string, unknown>>();
         await coherent(env, context);
         return json({
           contract: 1,
-          format: "guestbook.private-enquiries/v1",
+          format: replies
+            ? "guestbook.private-enquiries/v2"
+            : "guestbook.private-enquiries/v1",
           source,
           resource: context.resource,
           retentionDays: 30,
-          items: rows.results.map(itemView),
+          items: rows.results.map(({ recipient, ...row }) => ({
+            ...itemView(row),
+            ...(recipient
+              ? {
+                  reply: {
+                    version: 2,
+                    recipient,
+                    consented_at: row.consent_at,
+                    expires_at: row.expires_at,
+                  },
+                }
+              : {}),
+          })),
           covers: {
             privateBodies: true,
             consent: true,
@@ -327,13 +384,14 @@ export async function ownedEnquiryRoutes(
         .bind(id, status, status, (Number(page) - 1) * 20)
         .all<Record<string, unknown>>();
       const scopes = await env.DB.prepare(
-        "SELECT scope_key,provenance_json,enabled,revision FROM guestbook_enquiry_scopes WHERE resource_id=? ORDER BY enabled DESC,updated_at DESC LIMIT 64",
+        "SELECT scope_key,provenance_json,enabled,revision,form_version FROM guestbook_enquiry_scopes WHERE resource_id=? ORDER BY enabled DESC,updated_at DESC LIMIT 64",
       )
         .bind(id)
         .all<{
           scope_key: string;
           provenance_json: string;
           enabled: number;
+          form_version: number;
           revision: number;
         }>();
       await coherent(env, context);
@@ -352,6 +410,7 @@ export async function ownedEnquiryRoutes(
           key: s.scope_key,
           provenance: JSON.parse(s.provenance_json) as unknown,
           enabled: Boolean(s.enabled),
+          ...(s.form_version === 2 ? { formVersion: 2 } : {}),
           revision: s.revision,
         })),
       });
@@ -368,12 +427,16 @@ export async function ownedEnquiryRoutes(
         "action",
         "scope",
         "enabled",
+        ...(Object.hasOwn(command, "formVersion") ? ["formVersion"] : []),
         "expectedScopeRevision",
         "expectedVersion",
         "operation",
       ]);
       if (
         command.contract !== 1 ||
+        (command.formVersion !== undefined &&
+          command.formVersion !== 1 &&
+          command.formVersion !== 2) ||
         typeof command.enabled !== "boolean" ||
         !enquiryRevision(command.expectedScopeRevision, true) ||
         !enquiryRevision(command.expectedVersion, true) ||
@@ -391,6 +454,7 @@ export async function ownedEnquiryRoutes(
           command.expectedScopeRevision,
           command.expectedVersion,
           command.operation,
+          command.formVersion,
         ),
       );
     }
@@ -504,10 +568,11 @@ export function enquiryForm(
   source: string,
   target: string,
   title: string,
+  formVersion: 1 | 2 = 1,
 ) {
   return `<section class="enquiry-intro"><p class="collection-kicker">PRIVATE BRIEF · ${escape(title)}</p>
   <h1>What are you working on?</h1>
-  <p class="lede">A short brief for this workspace. No email address, phone number or account needed.</p><p>The owner can read, review or delete it privately for up to 30 days. Daily cleanup clears expired text. Nothing is published and no notification or reply is sent. Leave out personal details and secrets.</p>
+  ${formVersion === 2 ? '<p class="lede">Send a private brief. You can ask for an email reply below.</p><p>The owner can review or delete your brief and optional address for up to 30 days. Nothing is published. Keep personal details and secrets out of the brief.</p>' : '<p class="lede">A short brief for this workspace. No email address, phone number or account needed.</p><p>The owner can read, review or delete it privately for up to 30 days. Daily cleanup clears expired text. Nothing is published and no notification or reply is sent. Leave out personal details and secrets.</p>'}
   </section>
   <link rel="stylesheet" href="${escape(assetBase)}/brand/enquiry-form.css">
   <form id="private-enquiry" action="${escape(action)}/submit" method="post" data-source="${escape(source)}" data-target="${escape(target)}" data-receipt="${escape(action)}/receipt">
@@ -522,7 +587,15 @@ export function enquiryForm(
   <button type="button" class="secondary" data-add-deliverable>Add a deliverable</button>
   </fieldset>
   
-  <label class="postcard-consent"><input name="consent" type="checkbox" required> I agree to private delivery of this brief to this workspace for review. This does not permit publication or messages.</label>
+  <label class="postcard-consent"><input name="consent" type="checkbox" required> I agree to private delivery of this brief to this workspace for review. ${formVersion === 2 ? "This does not permit publication." : "This does not permit publication or messages."}</label>
+  ${
+    formVersion === 2
+      ? `<fieldset><legend>Email reply (optional)</legend>
+  <label class="postcard-consent"><input type="checkbox" name="replyConsent"> ${escape(replyPurpose)}</label>
+  <label data-reply-address hidden>Email for the reply<input type="email" name="recipient" maxlength="254" autocomplete="off" disabled></label>
+  </fieldset>`
+      : ""
+  }
   <button data-send disabled>Send private brief</button>
   <noscript><p>JavaScript is needed to validate the declared fields and keep an exact delivery receipt. No brief has been sent.</p></noscript>
   

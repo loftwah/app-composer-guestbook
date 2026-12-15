@@ -1,9 +1,7 @@
 # App-owned private enquiries
 
-Prepared #117 implementation. The app owns its records, queue, consent, export,
-review and expiry. Composer may broker an enquiry through this supported API;
-it never keeps a second submission store. No email, contacts, uploads,
-notifications or public approval state are implemented.
+Guestbook owns the records, queue, consent, export, review and expiry. Composer
+can broker an enquiry. Guestbook sends no email and publishes no briefs.
 
 The fixed `briefs/v1` form is captured from Composer's reviewed #21 field model.
 Its validator and calendar helper are local MIT source, with exact provenance in
@@ -21,7 +19,7 @@ It does not close a separately enabled standalone form or another stack's scope.
 Standalone routes, with the ordinary optional `/guestbook` mount prefix:
 
 - `GET /r/:resource/c/:configuration/enquiry` renders the actual brief form.
-- `POST .../enquiry/submit` accepts only `{contract:1,intent,values,consent:true}`.
+- `POST .../enquiry/submit` accepts `{contract:1,intent,values,consent:true}` by default.
 - `POST .../enquiry/receipt` accepts only `{contract:1,intent}` and returns only
   `{contract:1,intent,received:boolean}`. Absence cannot establish rollback.
 
@@ -71,6 +69,29 @@ transport/storage outcomes retain the operation; an absent receipt alone does
 not prove rollback. Every confirmed item has one immutable intent per resource;
 changed content with the same intent is refused. Independently repeated source
 verification is enforced by the actual Worker at each owner write.
+
+## Optional email reply
+
+Only an explicit `formVersion:2` on the owner’s `configure` command offers a
+reply. The visitor can send the brief without an address. The existing brief
+model stays the same. Version 2 submissions use `contract:2` and add `reply:null`
+or `reply:{version:2,consent:true,recipient:"visitor@example.test"}`.
+Consent covers a direct reply about this brief within 30 days. It excludes
+marketing. Changing the reply choice or address prevents a retry of the prior
+submission while the choices differ. Unchecking clears the address on the page.
+It cannot recall a submission already sent.
+
+Lists, receipts and default exports exclude the reply object. The authenticated
+connection can request `GET .../enquiries/export` with
+`X-Guestbook-Reply-Consent: 2` for the private v2 export. Eligible items include
+`reply` with version, recipient, consented_at and expires_at. Keep this response
+on the server. For the reason alone, add `?replyStatus=<item-id>` to this
+request. Possible results are available, missing, expired, erased and closed.
+
+Consent belongs to the submitted scope revision. Closing and reopening a form
+does not restore access. A different active standalone configuration retires
+the old reply form. Rejecting, deleting or expiring the brief clears the
+address. Migration 0005 leaves existing forms on version 1.
 
 ## Bounds and retention
 

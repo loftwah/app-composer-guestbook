@@ -1,4 +1,8 @@
-import { enquiryValues } from "../enquiry-model.ts";
+import {
+  enquiryValues,
+  enquiryLimits,
+  enquiryRecipient,
+} from "../enquiry-model.ts";
 
 // This form keeps private text in the page. Only an opaque delivery intent is
 // retained in this tab so an interrupted acknowledgement can be checked later.
@@ -22,6 +26,10 @@ import { enquiryValues } from "../enquiry-model.ts";
     add = required<HTMLButtonElement>("[data-add-deliverable]"),
     start = required<HTMLSelectElement>("[name=starting_point]"),
     existing = required<HTMLElement>("[data-existing-site]");
+  const replyConsent = form.querySelector<HTMLInputElement>(
+    "[name=replyConsent]",
+  );
+  const recipient = form.querySelector<HTMLInputElement>("[name=recipient]");
   const storageKey =
     "guestbook.enquiry/1:" + location.origin + location.pathname;
   const intentPattern =
@@ -35,6 +43,7 @@ import { enquiryValues } from "../enquiry-model.ts";
     intent: string;
     values: Record<string, unknown>;
     consent: boolean;
+    reply?: { version: number; recipient: string; consent: boolean } | null;
   };
   let submitted: {
     intent: string;
@@ -59,10 +68,28 @@ import { enquiryValues } from "../enquiry-model.ts";
   } catch {
     /* No private body is stored in browser storage. */
   }
+  function replyChanged() {
+    const reply = submitted?.payload.reply;
+    return (
+      reply !== undefined &&
+      (Boolean(reply) !== replyConsent?.checked ||
+        (reply !== null && reply.recipient !== recipient?.value.trim()))
+    );
+  }
   function paint() {
+    if (replyConsent && recipient) {
+      required<HTMLElement>("[data-reply-address]").hidden =
+        !replyConsent.checked;
+      recipient.disabled = !replyConsent.checked;
+      recipient.required = replyConsent.checked;
+      if (!replyConsent.checked) recipient.value = "";
+    }
     send.disabled = pending || uncertain !== null;
     check.disabled = pending;
-    retry.disabled = pending || !checkedAbsent || !submitted;
+    retry.disabled = pending || !checkedAbsent || !submitted || replyChanged();
+    retry.textContent = replyChanged()
+      ? "Reply choice changed. Retry unavailable."
+      : "Retry exact submitted brief";
     original.textContent = submitted
       ? JSON.stringify(submitted.payload.values, null, 2)
       : "The original submitted text is no longer in this page. Only its opaque receipt intent was retained in this tab.";
@@ -199,11 +226,35 @@ import { enquiryValues } from "../enquiry-model.ts";
     const submittedGeneration = generation,
       intent = crypto.randomUUID();
     const payload = {
-      contract: 1,
+      contract: replyConsent ? 2 : 1,
+      ...(replyConsent
+        ? {
+            reply: replyConsent.checked
+              ? {
+                  version: 2,
+                  recipient: recipient?.value.trim() ?? "",
+                  consent: true,
+                }
+              : null,
+          }
+        : {}),
       intent,
       values: clean,
       consent: required<HTMLInputElement>("[name=consent]").checked,
     };
+    if (payload.reply && !enquiryRecipient(payload.reply.recipient)) {
+      say("Check the email address or leave the reply option off.");
+      recipient?.focus();
+      return;
+    }
+    if (
+      new TextEncoder().encode(JSON.stringify(payload)).byteLength >
+      enquiryLimits.bodyBytes
+    ) {
+      say("Shorten the brief before sending. Your text is still here.");
+      status.focus();
+      return;
+    }
     // Store the intent before dispatch: a timeout, malformed response or unknown
     // status can follow a committed write. None of those permits another send.
     uncertain = intent;
@@ -297,7 +348,13 @@ import { enquiryValues } from "../enquiry-model.ts";
   });
   retry.addEventListener("click", async () => {
     const snapshot = submitted;
-    if (pending || !checkedAbsent || !snapshot || snapshot.intent !== uncertain)
+    if (
+      pending ||
+      !checkedAbsent ||
+      !snapshot ||
+      snapshot.intent !== uncertain ||
+      replyChanged()
+    )
       return;
     pending = true;
     checkedAbsent = false;

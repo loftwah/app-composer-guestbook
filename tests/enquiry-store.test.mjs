@@ -21,6 +21,7 @@ function fixture() {
     "0002_owned_resources.sql",
     "0003_portability_lineage.sql",
     "0004_private_enquiries.sql",
+    "0005_reply_consent.sql",
   ])
     sqlite.exec(
       readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"),

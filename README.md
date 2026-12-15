@@ -117,7 +117,7 @@ The state follows the resource's current active configuration, not a historical 
 
 ## Prepared private enquiry API
 
-The app-owned private brief form and inbox are implemented behind explicit closed-by-default resource scopes. No contacts, email, uploads, notifications or public enquiry feed are added. See [the exact routes, private-delivery consent, finite bounds and retention](docs/private-enquiries.md). Local fictional Worker/browser qualification does not establish deployment or complete audience automation.
+Private brief forms start closed. The default form accepts no contact field. An owner can choose a second version where visitors may opt into a direct email reply about their brief. Guestbook sends no email. See [the exact routes, private-delivery consent, finite bounds and retention](docs/private-enquiries.md). Local fictional Worker/browser qualification does not establish deployment or complete audience automation.
 
 ## Scoped invited-member Guestbooks
 

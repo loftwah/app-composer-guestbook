@@ -1,5 +1,5 @@
 // Generated from checked TypeScript; edit src/browser or src/publisher.mts. MIT.
-import { enquiryValues } from "../enquiry-model.js";
+import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-model.js";
 // This form keeps private text in the page. Only an opaque delivery intent is
 // retained in this tab so an interrupted acknowledgement can be checked later.
 (() => {
@@ -14,6 +14,8 @@ import { enquiryValues } from "../enquiry-model.js";
         return element;
     };
     const status = required("[data-status]"), send = required("[data-send]"), check = required("[data-check]"), retry = required("[data-retry]"), original = required("[data-original-values]"), receiptPanel = required("[data-receipt-panel]"), intentLabel = required("[data-intent]"), deliverables = required("[data-deliverables]"), add = required("[data-add-deliverable]"), start = required("[name=starting_point]"), existing = required("[data-existing-site]");
+    const replyConsent = form.querySelector("[name=replyConsent]");
+    const recipient = form.querySelector("[name=recipient]");
     const storageKey = "guestbook.enquiry/1:" + location.origin + location.pathname;
     const intentPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
     let generation = 0, acknowledged = 0, pending = false, uncertain = null;
@@ -41,10 +43,27 @@ import { enquiryValues } from "../enquiry-model.js";
     catch {
         /* No private body is stored in browser storage. */
     }
+    function replyChanged() {
+        const reply = submitted?.payload.reply;
+        return (reply !== undefined &&
+            (Boolean(reply) !== replyConsent?.checked ||
+                (reply !== null && reply.recipient !== recipient?.value.trim())));
+    }
     function paint() {
+        if (replyConsent && recipient) {
+            required("[data-reply-address]").hidden =
+                !replyConsent.checked;
+            recipient.disabled = !replyConsent.checked;
+            recipient.required = replyConsent.checked;
+            if (!replyConsent.checked)
+                recipient.value = "";
+        }
         send.disabled = pending || uncertain !== null;
         check.disabled = pending;
-        retry.disabled = pending || !checkedAbsent || !submitted;
+        retry.disabled = pending || !checkedAbsent || !submitted || replyChanged();
+        retry.textContent = replyChanged()
+            ? "Reply choice changed. Retry unavailable."
+            : "Retry exact submitted brief";
         original.textContent = submitted
             ? JSON.stringify(submitted.payload.values, null, 2)
             : "The original submitted text is no longer in this page. Only its opaque receipt intent was retained in this tab.";
@@ -173,11 +192,33 @@ import { enquiryValues } from "../enquiry-model.js";
         }
         const submittedGeneration = generation, intent = crypto.randomUUID();
         const payload = {
-            contract: 1,
+            contract: replyConsent ? 2 : 1,
+            ...(replyConsent
+                ? {
+                    reply: replyConsent.checked
+                        ? {
+                            version: 2,
+                            recipient: recipient?.value.trim() ?? "",
+                            consent: true,
+                        }
+                        : null,
+                }
+                : {}),
             intent,
             values: clean,
             consent: required("[name=consent]").checked,
         };
+        if (payload.reply && !enquiryRecipient(payload.reply.recipient)) {
+            say("Check the email address or leave the reply option off.");
+            recipient?.focus();
+            return;
+        }
+        if (new TextEncoder().encode(JSON.stringify(payload)).byteLength >
+            enquiryLimits.bodyBytes) {
+            say("Shorten the brief before sending. Your text is still here.");
+            status.focus();
+            return;
+        }
         // Store the intent before dispatch: a timeout, malformed response or unknown
         // status can follow a committed write. None of those permits another send.
         uncertain = intent;
@@ -263,7 +304,11 @@ import { enquiryValues } from "../enquiry-model.js";
     });
     retry.addEventListener("click", async () => {
         const snapshot = submitted;
-        if (pending || !checkedAbsent || !snapshot || snapshot.intent !== uncertain)
+        if (pending ||
+            !checkedAbsent ||
+            !snapshot ||
+            snapshot.intent !== uncertain ||
+            replyChanged())
             return;
         pending = true;
         checkedAbsent = false;

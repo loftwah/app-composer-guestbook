@@ -1,7 +1,16 @@
 // Generated from checked TypeScript; edit src/browser or src/publisher.mts. MIT.
 import { validateContentModel, validateModelValues, } from "./enquiry-model-validator.js";
 export const enquiryModelVersion = 1;
-export const enquiryBodyLimit = 12288;
+export const enquiryLimits = Object.freeze({ bodyBytes: 12288 });
+export const enquiryBodyLimit = enquiryLimits.bodyBytes;
+export function enquiryRecipient(value) {
+    return (typeof value === "string" &&
+        value.length <= 254 &&
+        /^[a-z0-9.!#$%&'*+/=?^_{|}~-]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(value) &&
+        !value.startsWith(".") &&
+        !value.includes("..") &&
+        !value.includes(".@"));
+}
 // One declared model, never a schema supplied by a visitor.
 const model = validateContentModel({
     schema: "app-composer.content-model",

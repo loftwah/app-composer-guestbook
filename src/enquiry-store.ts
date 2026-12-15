@@ -3,6 +3,7 @@ import { resourceRestoreEligibleSQL } from "./resource-lineage.ts";
 import {
   EnquiryError,
   enquiryDigest,
+  replyPurpose,
   enquiryScopeKey,
   enquiryOwnerDailyLimit,
   enquiryScopeLimit,
@@ -33,6 +34,7 @@ export interface ScopeRow {
   configuration_revision: number;
   provenance_json: string;
   enabled: number;
+  form_version: 1 | 2;
   revision: number;
 }
 const identitySQL =
@@ -119,6 +121,7 @@ export async function configureEnquiryScope(
   expectedScopeRevision: number,
   expectedVersion: number,
   operation: string,
+  formVersion: 1 | 2 = 1,
 ) {
   if (
     !enquiryIntent(operation) ||
@@ -138,6 +141,7 @@ export async function configureEnquiryScope(
       identity: context.proof,
       resource: id,
       action: "configure",
+      ...(formVersion === 2 ? { formVersion } : {}),
       scope,
       enabled,
       expectedScopeRevision,
@@ -164,7 +168,7 @@ export async function configureEnquiryScope(
       .prepare(
         `INSERT OR IGNORE INTO guestbook_enquiry_operations(resource_id,id,fingerprint,action,status)
       SELECT r.id,?,?,'configure','pending' FROM guestbook_resources r WHERE r.id=? AND r.version=? AND ${identitySQL}
-      AND EXISTS(SELECT 1 FROM guestbook_resource_configs c WHERE c.resource_id=r.id AND c.revision=? AND c.activated_at IS NOT NULL)
+      AND EXISTS(SELECT 1 FROM guestbook_resource_configs c WHERE c.resource_id=r.id AND c.revision=? AND c.activated_at IS NOT NULL AND (?=0 OR r.active_revision=c.revision))
       AND ((?=0 AND NOT EXISTS(SELECT 1 FROM guestbook_enquiry_scopes s WHERE s.resource_id=r.id AND s.scope_key=?))
         OR EXISTS(SELECT 1 FROM guestbook_enquiry_scopes s WHERE s.resource_id=r.id AND s.scope_key=? AND s.revision=?))
       AND (?=0 OR (SELECT COUNT(*) FROM guestbook_enquiry_scopes s WHERE s.resource_id=r.id AND s.enabled=1 AND s.scope_key!=? AND NOT (?=1 AND ${retirementSQL}))<?)
@@ -178,6 +182,7 @@ export async function configureEnquiryScope(
         expectedVersion,
         ...identityValues(context.proof),
         scope.configuration,
+        enabled && formVersion === 2 && scope.kind === "standalone" ? 1 : 0,
         expectedScopeRevision,
         key,
         key,
@@ -198,9 +203,9 @@ export async function configureEnquiryScope(
       .bind(id, key, retires ? 1 : 0, ...retirementValues, ...pendingValues),
     db
       .prepare(
-        `INSERT INTO guestbook_enquiry_scopes(resource_id,scope_key,kind,configuration_revision,provenance_json,enabled)
-      SELECT ?,?,?,?,?,? WHERE ${pendingSQL}
-      ON CONFLICT(resource_id,scope_key) DO UPDATE SET kind=excluded.kind,configuration_revision=excluded.configuration_revision,provenance_json=excluded.provenance_json,enabled=excluded.enabled,revision=revision+1,updated_at=CURRENT_TIMESTAMP
+        `INSERT INTO guestbook_enquiry_scopes(resource_id,scope_key,kind,configuration_revision,provenance_json,enabled,form_version)
+      SELECT ?,?,?,?,?,?,? WHERE ${pendingSQL}
+      ON CONFLICT(resource_id,scope_key) DO UPDATE SET kind=excluded.kind,configuration_revision=excluded.configuration_revision,provenance_json=excluded.provenance_json,enabled=excluded.enabled,form_version=excluded.form_version,revision=revision+1,updated_at=CURRENT_TIMESTAMP
       WHERE guestbook_enquiry_scopes.revision=?`,
       )
       .bind(
@@ -210,6 +215,7 @@ export async function configureEnquiryScope(
         scope.configuration,
         provenance,
         enabled ? 1 : 0,
+        formVersion,
         ...pendingValues,
         expectedScopeRevision,
       ),
@@ -220,7 +226,7 @@ export async function configureEnquiryScope(
       .bind(id, expectedVersion, ...pendingValues),
     db
       .prepare(
-        `UPDATE guestbook_enquiry_operations SET status='completed',result_json=(SELECT ${completedSQL("json_object('key',s.scope_key,'provenance',json(s.provenance_json),'enabled',json(CASE s.enabled WHEN 1 THEN 'true' ELSE 'false' END),'revision',s.revision)", "NULL")}
+        `UPDATE guestbook_enquiry_operations SET status='completed',result_json=(SELECT ${completedSQL("json_patch(json_object('key',s.scope_key,'provenance',json(s.provenance_json),'enabled',json(CASE s.enabled WHEN 1 THEN 'true' ELSE 'false' END),'revision',s.revision),CASE WHEN s.form_version=2 THEN json_object('formVersion',2) ELSE '{}' END)", "NULL")}
       FROM guestbook_resources r JOIN guestbook_enquiry_scopes s ON s.resource_id=r.id AND s.scope_key=? WHERE r.id=? AND r.version=?)
       WHERE resource_id=? AND id=? AND fingerprint=? AND status='pending' AND EXISTS(SELECT 1 FROM guestbook_resources WHERE id=? AND version=?)`,
       )
@@ -364,7 +370,7 @@ export async function publicEnquiryScope(
       `SELECT s.* FROM guestbook_enquiry_scopes s JOIN guestbook_resources r ON r.id=s.resource_id
     JOIN guestbook_resource_configs c ON c.resource_id=r.id AND c.revision=s.configuration_revision
     WHERE r.id=? AND r.account_id=? AND r.environment=? AND r.target=? AND r.visible=1 AND r.paused=0
-      AND s.scope_key=? AND s.configuration_revision=? AND s.enabled=1 AND c.activated_at IS NOT NULL AND ${resourceRestoreEligibleSQL("r")}`,
+      AND s.scope_key=? AND s.configuration_revision=? AND s.enabled=1 AND (s.form_version=1 OR s.kind!='standalone' OR r.active_revision=s.configuration_revision) AND c.activated_at IS NOT NULL AND ${resourceRestoreEligibleSQL("r")}`,
     )
     .bind(resource, account, environment, target, key, configuration)
     .first<ScopeRow>();
@@ -385,6 +391,16 @@ export async function admitEnquiry(
       "The current app source could not be verified.",
       503,
     );
+  if ((submission.reply !== undefined ? 2 : 1) !== scope.form_version)
+    throw new EnquiryError("Open the current form before sending.", 409);
+  const reply = submission.reply
+    ? JSON.stringify({
+        version: 2,
+        recipient: submission.reply.recipient,
+        purpose: replyPurpose,
+        scopeRevision: scope.revision,
+      })
+    : null;
   const stored = JSON.parse(scope.provenance_json) as Record<string, unknown>;
   const { resource, ...selection } = stored;
   const provenance = enquiryScope(selection, scope.resource_id);
@@ -402,14 +418,16 @@ export async function admitEnquiry(
       model: 1,
       values: submission.values,
       consent: 1,
+      ...(submission.reply !== undefined ? { formVersion: 2 } : {}),
     }),
   );
   const receiptQuery = () =>
     db
       .prepare(
-        `SELECT e.fingerprint FROM guestbook_enquiries e JOIN guestbook_resources r ON r.id=e.resource_id JOIN guestbook_enquiry_scopes s ON s.resource_id=r.id AND s.scope_key=e.scope_key WHERE e.resource_id=? AND e.intent_id=? AND r.account_id=? AND r.environment=? AND r.target=? AND r.visible=1 AND r.paused=0 AND s.scope_key=? AND s.revision=? AND s.configuration_revision=? AND s.enabled=1 AND ${resourceRestoreEligibleSQL("r")}`,
+        `SELECT e.fingerprint, e.reply_json IS ? AS same_reply FROM guestbook_enquiries e JOIN guestbook_resources r ON r.id=e.resource_id JOIN guestbook_enquiry_scopes s ON s.resource_id=r.id AND s.scope_key=e.scope_key WHERE e.resource_id=? AND e.intent_id=? AND r.account_id=? AND r.environment=? AND r.target=? AND r.visible=1 AND r.paused=0 AND s.scope_key=? AND s.revision=? AND s.configuration_revision=? AND s.enabled=1 AND ${resourceRestoreEligibleSQL("r")}`,
       )
       .bind(
+        reply,
         scope.resource_id,
         submission.intent,
         account,
@@ -419,9 +437,10 @@ export async function admitEnquiry(
         scope.revision,
         scope.configuration_revision,
       );
-  const previous = await receiptQuery().first<{ fingerprint: string }>();
+  type Match = { fingerprint: string; same_reply: number };
+  const previous = await receiptQuery().first<Match>();
   if (previous) {
-    if (previous.fingerprint !== fingerprint)
+    if (!previous.same_reply || previous.fingerprint !== fingerprint)
       throw new EnquiryError(
         "This intent already belongs to another exact brief. Check its receipt before starting another.",
         409,
@@ -433,11 +452,11 @@ export async function admitEnquiry(
     const results = await db.batch([
       db
         .prepare(
-          `INSERT OR IGNORE INTO guestbook_enquiries(id,resource_id,scope_key,configuration_revision,provenance_json,model_version,producer_source,values_json,consent_version,intent_id,fingerprint)
-        SELECT ?,s.resource_id,s.scope_key,s.configuration_revision,s.provenance_json,1,?,?,1,?,? FROM guestbook_enquiry_scopes s JOIN guestbook_resources r ON r.id=s.resource_id
+          `INSERT OR IGNORE INTO guestbook_enquiries(id,resource_id,scope_key,configuration_revision,provenance_json,model_version,producer_source,values_json,consent_version,intent_id,fingerprint,reply_json)
+        SELECT ?,s.resource_id,s.scope_key,s.configuration_revision,s.provenance_json,1,?,?,1,?,?,? FROM guestbook_enquiry_scopes s JOIN guestbook_resources r ON r.id=s.resource_id
         JOIN guestbook_resource_configs c ON c.resource_id=r.id AND c.revision=s.configuration_revision
         WHERE r.id=? AND r.account_id=? AND r.environment=? AND r.target=? AND r.visible=1 AND r.paused=0
-          AND s.scope_key=? AND s.revision=? AND s.configuration_revision=? AND s.enabled=1 AND c.activated_at IS NOT NULL AND ${resourceRestoreEligibleSQL("r")}
+          AND s.scope_key=? AND s.revision=? AND s.configuration_revision=? AND s.enabled=1 AND (s.form_version=1 OR s.kind!='standalone' OR r.active_revision=s.configuration_revision) AND c.activated_at IS NOT NULL AND ${resourceRestoreEligibleSQL("r")}
           AND (SELECT COUNT(*) FROM guestbook_enquiries e WHERE e.resource_id=r.id AND e.status='pending' AND e.expires_at>CURRENT_TIMESTAMP)<${enquiryQueueLimit}
           AND (SELECT COUNT(*) FROM guestbook_enquiries e WHERE e.resource_id=r.id AND e.created_at>=date('now'))<${enquiryDailyLimit}
           AND (SELECT COUNT(*) FROM guestbook_enquiries e WHERE e.resource_id=r.id AND e.values_json IS NOT NULL AND e.expires_at>CURRENT_TIMESTAMP)<${enquiryStoredLimit}`,
@@ -448,6 +467,7 @@ export async function admitEnquiry(
           JSON.stringify(submission.values),
           submission.intent,
           fingerprint,
+          reply,
           scope.resource_id,
           account,
           environment,
@@ -458,14 +478,13 @@ export async function admitEnquiry(
         ),
       receiptQuery(),
     ]);
-    const recorded = results[1]?.results?.[0] as
-      { fingerprint: string } | undefined;
+    const recorded = results[1]?.results?.[0] as Match | undefined;
     if (!recorded)
       throw new EnquiryError(
         "This form is closed or its bounded review queue/daily limit is full. Keep your brief and try later.",
         409,
       );
-    if (recorded.fingerprint !== fingerprint)
+    if (!recorded.same_reply || recorded.fingerprint !== fingerprint)
       throw new EnquiryError(
         "This intent already belongs to another exact brief.",
         409,
@@ -476,9 +495,9 @@ export async function admitEnquiry(
     try {
       const recorded = await db
         .prepare(
-          "SELECT fingerprint FROM guestbook_enquiries WHERE resource_id=? AND intent_id=?",
+          "SELECT fingerprint FROM guestbook_enquiries WHERE resource_id=? AND intent_id=? AND reply_json IS ?",
         )
-        .bind(scope.resource_id, submission.intent)
+        .bind(scope.resource_id, submission.intent, reply)
         .first<{ fingerprint: string }>();
       if (recorded?.fingerprint === fingerprint)
         return { contract: 1, intent: submission.intent, received: true };

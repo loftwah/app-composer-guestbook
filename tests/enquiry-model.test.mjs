@@ -138,6 +138,7 @@ test("forward enquiry tables preserve existing records and enforce exact resourc
       "0002_owned_resources.sql",
       "0003_portability_lineage.sql",
       "0004_private_enquiries.sql",
+      "0005_reply_consent.sql",
     ])
       db.exec(
         readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"),
