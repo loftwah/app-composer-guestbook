@@ -30,6 +30,13 @@ export function postcardForm(submissionBase: string, assetBase: string, codeHint
         </div>
         <figure>
           <canvas id="postcard-canvas" width="1200" height="900" aria-hidden="true"></canvas>
+          ${photos ? `<div id="photo-framing" hidden>
+            <label class="postcard-consent"><input id="photo-fill" type="checkbox"><span>Fill the frame and crop the edges</span></label>
+            <label id="photo-pan" hidden><span id="photo-direction">Photo position</span>
+              <input id="photo-position" type="range" min="0" max="100" value="50">
+              <span class="small" aria-hidden="true"><span id="photo-start"></span><span id="photo-end"></span></span>
+            </label>
+          </div>` : ''}
           <figcaption>${ticket ? 'This image is yours to keep. Only your text and optional name go to the owner.' : photos ? 'Only the finished postcard, message and optional name go to the owner. The original photo stays on your device.' : 'We turn your text into this image automatically. Save a copy without sending it or entering a code.'}</figcaption>
         </figure>
         <button type="button" id="save-postcard" disabled>Download PNG</button>

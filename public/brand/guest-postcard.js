@@ -80,6 +80,10 @@
     const file = document.querySelector("#photo-file");
     const remove = document.querySelector("#photo-remove");
     const photoStatus = document.querySelector("#photo-status");
+    const framing = document.querySelector("#photo-framing");
+    const fill = document.querySelector("#photo-fill");
+    const position = document.querySelector("#photo-position");
+    const pan = document.querySelector("#photo-pan");
     let photo;
     let preparing = false;
     if (!ticket &&
@@ -90,6 +94,18 @@
         photoStatus &&
         typeof createImageBitmap === "function") {
         picker.hidden = false;
+        const clearConsent = () => {
+            const consent = form.querySelector('input[name="consent"]');
+            if (consent)
+                consent.checked = false;
+        };
+        if (fill && pan && position) {
+            fill.oninput = () => {
+                pan.hidden = !fill.checked;
+                clearConsent();
+            };
+            position.oninput = clearConsent;
+        }
         const reset = (clearFile = true) => {
             photo?.close();
             photo = undefined;
@@ -97,9 +113,15 @@
                 file.value = "";
             remove.hidden = true;
             photoStatus.textContent = "";
-            const consent = form.querySelector('input[name="consent"]');
-            if (consent)
-                consent.checked = false;
+            if (framing)
+                framing.hidden = true;
+            if (fill)
+                fill.checked = false;
+            if (pan)
+                pan.hidden = true;
+            if (position)
+                position.value = "50";
+            clearConsent();
             form.dispatchEvent(new Event("input"));
         };
         remove.onclick = () => {
@@ -121,6 +143,19 @@
                 photo = await createImageBitmap(picked);
                 if (!photo.width || !photo.height)
                     throw Error();
+                if (framing) {
+                    const wide = photo.width * 535 > photo.height * 490;
+                    framing.hidden = photo.width * 535 === photo.height * 490;
+                    framing.querySelector("#photo-direction").textContent = wide
+                        ? "Horizontal position"
+                        : "Vertical position";
+                    framing.querySelector("#photo-start").textContent = wide
+                        ? "Left"
+                        : "Top";
+                    framing.querySelector("#photo-end").textContent = wide
+                        ? "Right"
+                        : "Bottom";
+                }
                 remove.hidden = false;
                 if (preview)
                     preview.open = true;
@@ -191,11 +226,15 @@
         context.fillStyle = "#20241e";
         context.font = "40px system-ui";
         if (photo) {
-            const ratio = Math.min(490 / photo.width, 535 / photo.height);
-            const w = photo.width * ratio, h = photo.height * ratio;
+            const crop = fill?.checked && position;
+            const ratio = (crop ? Math.max : Math.min)(490 / photo.width, 535 / photo.height);
+            const w = crop ? 490 : photo.width * ratio, h = crop ? 535 : photo.height * ratio;
+            const sourceWidth = Math.min(photo.width, w / ratio);
+            const sourceHeight = Math.min(photo.height, h / ratio);
+            const offset = crop ? crop.valueAsNumber / 100 : 0;
             context.fillStyle = "#fff";
-            context.fillRect(848 - w / 2 - 12, 472 - h / 2 - 12, w + 24, h + 24);
-            context.drawImage(photo, 848 - w / 2, 472 - h / 2, w, h);
+            context.fillRect(848 - w / 2 - 12, 480.5 - h / 2 - 12, w + 24, h + 24);
+            context.drawImage(photo, (photo.width - sourceWidth) * offset, (photo.height - sourceHeight) * offset, sourceWidth, sourceHeight, 848 - w / 2, 480.5 - h / 2, w, h);
             context.fillStyle = "#20241e";
             context.font = "32px system-ui";
         }

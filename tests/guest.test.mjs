@@ -135,6 +135,9 @@ test('public discovery and contribution form respect owner activation and pause,
   const f=fixture('/guestbook');try{
     assert.doesNotMatch(await(await f.request('/contribute')).text(),/id="guest-postcard"/);
     await f.configure();const page=await(await f.request('/contribute')).text();assert.match(page,/action="\/guestbook\/api\/guest-postcard"/);assert.match(page,/id="photo-file"/);assert.match(page,/Show the public guest code/);assert.match(page,/brand\/guest-postcard.js/);assert.doesNotMatch(page,/fictional-private-owner-key/);
+    assert.match(page,/id="photo-framing" hidden/);
+    assert.match(page,/id="photo-fill" type="checkbox">/);
+    assert.match(page,/id="photo-position" type="range" min="0" max="100" value="50"/);
     const home=await(await f.request('/')).text();assert.match(home,/hunter2/);assert.match(home,/href="\/guestbook\/contribute"/);
     await f.request('/api/pause',{paused:true},{token:f.env.OWNER_API_TOKEN});assert.doesNotMatch(await(await f.request('/contribute')).text(),/id="guest-postcard"/);assert.equal((await f.request('/api/guest-postcard',postcard())).status,403);
   }finally{f.sqlite.close();}
