@@ -1,6 +1,7 @@
 export function postcardForm(submissionBase: string, assetBase: string, codeHint: string, ticket = '', photos = false) {
   return `<h1>Leave a message</h1>
     <p class="lede">${ticket ? 'Write a short note. The owner reviews it before it can appear here.' : photos ? 'Write a note or add a photo. The owner reviews your postcard before it can appear here.' : 'Use a guest code to send a message for the owner to review.'}</p>
+    ${photos ? '<p class="small">On a phone or desktop, frame your photo in the preview. Choose Download PNG to keep a copy before you send it.</p>' : ''}
     <div class="postcard-workbench">
       <form id="guest-postcard" method="post" action="${submissionBase}/api/guest-postcard">
         <fieldset>
