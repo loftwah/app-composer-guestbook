@@ -1,5 +1,6 @@
 import { authorised, error, json, readJSON, type BaseEnv } from './common.ts';
 import { object, resourceConfiguration } from './resource-config.ts';
+import { invitationDiagnosis } from './resource-diagnosis.ts';
 import { resourcePublicRoute } from './resource-public.ts';
 import { publicEnquiryRoutes, ownedEnquiryRoutes } from './resource-enquiries.ts';
 import { lineageEligibleSQL, lineageMediaAllowed, resourceRestoreEligibleSQL } from './resource-lineage.ts';
@@ -190,10 +191,16 @@ export async function resourceRoutes(req: Request, env: ResourceEnv, base: strin
   if (path.startsWith('/r/')) return resourcePublicRoute(req, env, base, path);
   if (!path.startsWith('/api/resources/')) return null;
   try {
-    const match = path.match(/^\/api\/resources\/([a-z0-9-]{6,64})(?:\/(export|portable|restore|media\/([a-z0-9-]{6,64})|enquiries(?:\/(export|receipt))?))?$/);
+    const match = path.match(/^\/api\/resources\/([a-z0-9-]{6,64})(?:\/(diagnosis|export|portable|restore|media\/([a-z0-9-]{6,64})|enquiries(?:\/(export|receipt))?))?$/);
     if (!match) throw new ResourceError('Choose a resource route.', 404);
     const id = match[1]!, proof = await resourceIdentity(req, env, base, source);
     if (!['GET', 'POST'].includes(req.method)) throw new ResourceError('Use the supported resource request method.', 405);
+    if (match[2] === 'diagnosis') {
+      if (req.method !== 'GET') throw new ResourceError('This check is read-only.', 405);
+      if (new URL(req.url).search) throw new ResourceError('Choose one resource without filters.');
+      const resource = await ownedResource(env.DB, id, proof);
+      return invitationDiagnosis(env, resource, proof);
+    }
     if (match[2]?.startsWith('enquiries')) return ownedEnquiryRoutes(req, env, base, match[4] ?? '', source, { resource: await ownedResource(env.DB, id, proof), proof });
     if (req.method === 'GET') {
       const requestedOperation = new URL(req.url).searchParams.get('operation');

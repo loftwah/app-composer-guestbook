@@ -7,6 +7,15 @@
   "runtime": "cloudflare-worker",
   "entry": "src/worker.ts",
   "dataVersion": 1,
+  "diagnostics": {
+    "version": 1,
+    "scope": "owner-resource",
+    "identity": "/build.json",
+    "observations": ["invitation-capacity"],
+    "commands": [],
+    "maxBytes": 2048,
+    "maxAgeSeconds": 600
+  },
   "routes": [
     "/guestbook"
   ],

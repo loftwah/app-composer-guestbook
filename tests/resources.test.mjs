@@ -713,3 +713,50 @@ test('an oversized or failed local encoding leaves a retryable draft without sen
     assert.equal(browser.values.get('caption'), 'Controller-owned fictional postcard');
   }
 });
+
+for (const base of ['', '/guestbook']) test('private invitation diagnosis isolates the selected resource without changing moderation ' + (base || 'standalone'), async () => {
+  const f = fixture(base);
+  try {
+    const a = await f.create(resourceA, 'Never include this title');
+    const path = '/api/resources/' + resourceA + '/diagnosis';
+    const page = '/r/' + resourceA + '/api/invitation';
+    const submission = '/r/' + resourceA + '/api/guest-postcard';
+    const diagnose = async () => {
+      const before = f.sqlite.prepare('SELECT total_changes() n').get().n;
+      const reply = await f.request(path);
+      assert.equal(reply.status, 200);
+      assert.match(reply.headers.get('cache-control'), /no-store/);
+      const raw = await reply.text();
+      assert.ok(Buffer.byteLength(raw) < 2048);
+      assert.doesNotMatch(raw, /Never include|visitor|hunter2|owner-token|author|caption|cookie|private note|\.png/i);
+      assert.equal(f.sqlite.prepare('SELECT total_changes() n').get().n,before);
+      return JSON.parse(raw);
+    };
+    assert.equal((await f.request(path,null,{owner:false})).status,401);
+    assert.equal((await f.request(path,null,{headers:{Authorization:'Bearer hunter2'}})).status,401);
+    assert.equal((await f.request(path,{})).status,405);
+    for (const headers of [{'X-Composer-Workspace':'other-workspace'},{'X-Composer-Environment':'preview'},{'X-Composer-Source':'b'.repeat(40)}])
+      assert.equal((await f.request(path,null,{headers})).status,403);
+    assert.equal((await f.request(path.replace(resourceA,resourceB))).status,403);
+    assert.equal((await diagnose()).invitation,'open');
+    const paused = await f.command(resourceA,'control',{expectedVersion:a.resource.version,visible:true,paused:true});
+    assert.equal((await f.request(submission,postcard('private note'),{owner:false})).status,403);
+    const problem = await diagnose();
+    assert.equal(problem.invitation,'paused');
+    assert.equal(problem.scope.resource,resourceA);
+    assert.equal(problem.scope.source,source);
+    assert.equal(problem.configuration,a.configuration.revision);
+    assert.equal(problem.scope.target,'https://guestbook.example.test'+base);
+    await f.command(resourceA,'control',{expectedVersion:paused.body.resource.version,visible:true,paused:false});
+    assert.equal((await (await f.request(page,null,{owner:false})).json()).invitation.state,'open');
+    assert.equal((await f.request(submission,postcard('private note'),{owner:false})).status,201);
+    const restored = await diagnose();
+    assert.notEqual(problem.capture,restored.capture);
+    assert.equal(restored.pending,1);
+    assert.equal(restored.stored,1);
+    assert.equal(restored.invitation,'open');
+    assert.equal(f.objects.size,1);
+    f.sqlite.exec("UPDATE guestbook_resources SET visible=0");
+    assert.equal((await diagnose()).invitation,'private');
+  } finally { f.close(); }
+});

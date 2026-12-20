@@ -102,6 +102,7 @@ const app = {
           contract: 1,
           dataVersion: 1,
           resourceContract: 1,
+          diagnosticContract: 1,
           portabilityContract: 1,
           enquiryContract: 1,
           memberService: memberServiceContract,

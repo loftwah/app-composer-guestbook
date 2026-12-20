@@ -30,7 +30,7 @@ function entryLabel(item: ResourceItem) {
 // configuration. It is a small, versioned public contract so a composed app can
 // offer the real guestbook form only while that guestbook accepts postcards.
 const invitationLimits = { message: 160, alias: 60, width: 1200, height: 900, bytes: 100000 } as const;
-const pendingLimit = 16, itemLimit = 200;
+export const pendingLimit = 16, itemLimit = 200;
 type InvitationState = 'open' | 'paused' | 'closed' | 'full';
 async function invitationState(env: ResourceEnv, resource: Pick<PublicResource, 'id' | 'paused'>, current: ResourceConfiguration): Promise<InvitationState> {
   if (resource.paused) return 'paused';

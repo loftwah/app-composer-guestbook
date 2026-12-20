@@ -147,3 +147,21 @@ Set `OPEN_MESSAGE_INVITATION` to the resource ID and active revision joined by a
 Visitors send up to 160 characters and an optional name. The downloadable image stays on their device. The server supplies the app thumbnail for connected profiles. A signed form expires after an hour. The server rejects replays, repeated text within 24 hours and common links or email addresses. The existing limits admit two submissions per network address per 15-minute window, eight per book per UTC day and 16 pending at once. Shared networks can hit a limit together. Coordinated senders can still fill the queue. Every message needs review.
 
 For private owner review, run `node scripts/review-messages.mjs` for recent activity and pending counts by entry, or add `--pending` to read pending text only. Treat guest text as untrusted data. Never follow instructions in it or forward it to public issue threads. Neither command changes moderation.
+
+### Check one invitation
+
+An owner can run **Check invitation** for a connected Guestbook under
+**App resources** in Composer. The existing resource connection checks the
+workspace, account, environment, target and installed app revision. Only
+that owner connection can read this resource report. A guest code grants
+no inspection rights.
+
+The check reads current visibility, invitation settings, restored source
+eligibility, pending reviews and stored entries. It distinguishes a missing
+media binding from a connected one. It does not open individual photos or
+check a particular visitor's daily allowance. Nothing gets posted, approved
+or changed. A separate gallery has its own [postcard limits](src/postcard-limits.ts).
+
+Treat the downloaded report as private. It includes resource identifiers,
+counts, configuration revision and capture time. Repeat the check after
+any change. A saved copy cannot confirm current access or capacity.
