@@ -21,6 +21,33 @@ theme.addEventListener("click", () => {
     catch { }
     themeLabel();
 });
+// Keep the existing postcard preference on the wall, detail and review pages.
+const materialKey = "guestbook:postcard-solid";
+const solidButtons = document.querySelectorAll("button[data-book-solid],button[data-postcard-solid]");
+function displaySolid(on) {
+    document.documentElement.toggleAttribute("data-book-solid", on);
+    for (const button of solidButtons) {
+        button.hidden = false;
+        button.setAttribute("aria-pressed", String(on));
+    }
+}
+displaySolid(document.documentElement.hasAttribute("data-book-solid"));
+for (const button of solidButtons) {
+    button.addEventListener("click", () => {
+        const on = button.getAttribute("aria-pressed") !== "true";
+        displaySolid(on);
+        try {
+            localStorage.setItem(materialKey, String(on));
+        }
+        catch {
+            // Storage can be disabled. The choice still applies on this page.
+        }
+    });
+}
+window.addEventListener("storage", (event) => {
+    if (event.key === materialKey)
+        displaySolid(event.newValue === "true");
+});
 // Collection filtering stays app-owned; the shared launcher only finds apps.
 const search = document.querySelector("#gallery-search");
 const items = [

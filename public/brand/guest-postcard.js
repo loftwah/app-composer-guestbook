@@ -7,32 +7,6 @@
     const preview = document.querySelector("#postcard-preview");
     if (preview && window.matchMedia("(min-width: 821px)").matches)
         preview.open = true;
-    const appearance = document.querySelector("[data-postcard-solid]");
-    const workbench = appearance?.closest(".postcard-workbench");
-    if (appearance && workbench) {
-        const appearanceKey = "guestbook:postcard-solid";
-        const applyAppearance = (solid) => {
-            workbench.toggleAttribute("data-postcard-solid", solid);
-            appearance.setAttribute("aria-pressed", String(solid));
-        };
-        try {
-            applyAppearance(localStorage.getItem(appearanceKey) === "true");
-        }
-        catch {
-            applyAppearance(false);
-        }
-        appearance.hidden = false;
-        appearance.addEventListener("click", () => {
-            const solid = appearance.getAttribute("aria-pressed") !== "true";
-            applyAppearance(solid);
-            try {
-                localStorage.setItem(appearanceKey, String(solid));
-            }
-            catch {
-                // The active page can still use the selected appearance.
-            }
-        });
-    }
     const canvas = document.querySelector("#postcard-canvas");
     const status = document.querySelector("#postcard-status");
     const fieldset = form.querySelector("fieldset");

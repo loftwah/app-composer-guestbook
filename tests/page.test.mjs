@@ -157,3 +157,12 @@ test("Apps search keeps the current pair and offers the Apps filter", async () =
  }
  assert.ok(page.includes('data-scope="apps"'));
 });
+
+test("solid appearance is available before opening a postcard and across owner and mount routes", async () => {
+  for (const base of ["", "/guestbook"]) for (const path of ["/", "/owner", "/contribute", "/item/example"]) {
+    const page = await html("Visitor book", "", base, "guestbook", "daylight", "Photos", "https://guestbook.example", path).text();
+    assert.match(page.split("</head>")[0], /guestbook:postcard-solid/);
+    assert.match(page, /<header[^]*?data-book-solid[^]*?<\/header>/);
+    assert.doesNotMatch(page, /:has\(\.postcard-workbench\[data-postcard-solid\]\)/);
+  }
+});
