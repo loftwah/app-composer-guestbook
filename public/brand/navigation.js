@@ -69,6 +69,32 @@ function filterCollection() {
         empty.hidden = visible !== 0;
 }
 if (search) {
-    search.addEventListener("input", filterCollection);
+    // Keep the filter with this entry only. A shared link or a fresh visit
+    // starts with the full wall, and search text never goes in the URL.
+    const saved = window.history?.state?.guestbookSearch;
+    if (typeof saved === "string")
+        search.value = saved;
+    const remember = () => {
+        try {
+            const state = window.history.state;
+            if (state != null && (typeof state !== "object" || Array.isArray(state)))
+                return;
+            const next = { ...state };
+            if (search.value)
+                next.guestbookSearch = search.value;
+            else
+                delete next.guestbookSearch;
+            window.history.replaceState(next, "");
+        }
+        catch {
+            // The browser can limit history writes. Filtering still works.
+        }
+    };
+    search.addEventListener("input", () => {
+        filterCollection();
+        remember();
+    });
+    search.addEventListener("change", remember);
+    window.addEventListener("pageshow", filterCollection);
     filterCollection();
 }
