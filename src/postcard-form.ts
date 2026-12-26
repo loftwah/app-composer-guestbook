@@ -1,7 +1,11 @@
+import { postage } from "./postage.ts";
 export function postcardForm(submissionBase: string, assetBase: string, codeHint: string, ticket = '', photos = false) {
-  return `<h1>Leave a message</h1>
-    <p class="lede">${ticket ? 'Write a short note. The owner reviews it before it can appear here.' : photos ? 'Write a note or add a photo. The owner reviews your postcard before it can appear here.' : 'Use a guest code to send a message for the owner to review.'}</p>
-    ${photos ? '<p class="small">On a phone or desktop, frame your photo in the preview. Choose Download PNG to keep a copy before you send it.</p>' : ''}
+  return `${postage(assetBase, "Leave a message", ticket ? "The owner reviews your note before it appears here." : photos ? "Write a note or add a photo. The owner reviews your postcard before it can go on the wall." : "Use a guest code to send a message for the owner to review.")}
+    ${photos ? `<details class="postcard-help"><summary>Who can see my photo?</summary>
+      <p>The original stays on your device. When you send the postcard, the owner sees the finished image, your message and any name you add. If approved, anyone can see it, save it or follow a link to it from Linkarooie.</p>
+      <p>Only want a copy? Open the preview and choose Download PNG. You can skip the guest code.</p>
+      <a href="https://composer.loftwah.com/share/artwork/composer-tool-herethere" referrerpolicy="no-referrer">See the Here / there artwork in Maestro</a>
+    </details>` : ''}
     <div class="postcard-workbench">
       <form id="guest-postcard" method="post" action="${submissionBase}/api/guest-postcard">
         <fieldset>
@@ -17,7 +21,7 @@ export function postcardForm(submissionBase: string, assetBase: string, codeHint
           <label>Name or alias (optional)<input name="author" maxlength="60" autocomplete="off"></label>
 
           ${photos ? `<div id="photo-picker" hidden>
-            <label>Add a photo (optional)<input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-help"></label>
+            <label><svg class="postcard-glyph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>Add a photo (optional)<input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-help"></label>
             <p class="small" id="photo-help">JPEG, PNG or WebP up to 10 MB. Describe the photo in your message. Check faces and private details before sending.</p>
             <button type="button" id="photo-remove" class="secondary" hidden>Remove photo</button>
             <p class="small" id="photo-status" role="status"></p>
@@ -44,7 +48,7 @@ export function postcardForm(submissionBase: string, assetBase: string, codeHint
         <a class="postcard-preview-link" href="#postcard-message">Edit message</a>
       </details>
           <div class="postcard-actions">
-            <h2>Send your message</h2>
+            <h2><svg class="postcard-glyph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z"/><path d="m8 12 3 3 5-6"/></svg>Send your message</h2>
             ${ticket ? '<input type="hidden" name="ticket" value="' + ticket + '">' : `<label>Guest code<input name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required aria-describedby="postcard-code-hint"></label>
             <div class="small" id="postcard-code-hint">${codeHint}</div>`}
             <label class="postcard-consent"><input name="consent" type="checkbox" required><span>${photos ? 'I have permission to share this postcard. The owner may publish my message, photo and name.' : 'I wrote this message and agree that the owner may publish it with the name I entered.'}</span></label>

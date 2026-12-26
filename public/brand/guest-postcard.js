@@ -310,6 +310,10 @@
         link.click();
     });
     form.addEventListener("input", () => {
+        if (sent) {
+            delete status.dataset.pending;
+            status.textContent = uncertainMessages();
+        }
         sent = false;
         draw();
     });
@@ -397,6 +401,7 @@
                 !sameResource)
                 throw Error("The server did not return a confirmed pending postcard receipt.");
             sent = true;
+            status.dataset.pending = "true";
             status.textContent =
                 typeof reply.message === "string"
                     ? reply.message

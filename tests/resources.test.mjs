@@ -368,7 +368,7 @@ function postcardBrowser(action, fetch, ticket, encode = png) {
   const listeners = new Map(), windowListeners = new Map();
   const button = { disabled: true, textContent: '' };
   const fieldset = { disabled: false };
-  const status = { textContent: '', focused: false, focus() { this.focused = true; } };
+  const status = { dataset: {}, textContent: '', focused: false, focus() { this.focused = true; } };
   const form = {
     action,
     elements: { namedItem(name) { return { get value() { return values.get(name); } }; } },
@@ -574,7 +574,12 @@ test('a confirmed legacy global receipt still marks the postcard sent', async ()
   assert.equal(browser.button.disabled, true);
   assert.equal(browser.button.textContent, 'Message sent');
   assert.equal(browser.status.textContent, 'With the owner.');
+  assert.equal(browser.status.dataset.pending, 'true');
   assert.equal(browser.leavingWarns(), false);
+  browser.input('caption', 'A new message');
+  assert.equal(browser.status.dataset.pending, undefined);
+  assert.equal(browser.status.textContent, '');
+  assert.equal(browser.leavingWarns(), true);
 });
 
 for (const base of ['', '/guestbook']) test('only the exact legacy profile invitation gets the Loftwah introduction and return path ' + base, async () => {
