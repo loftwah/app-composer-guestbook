@@ -1,5 +1,17 @@
 // PNG only. Verify chunks, dimensions, deflate length and row filters, then remove all ancillary metadata.
-function crc32(bytes:Uint8Array){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
+const crcTable = new Uint32Array(256);
+for (let i = 0; i < crcTable.length; i++) {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0);
+  crcTable[i] = c;
+}
+
+function crc32(bytes: Uint8Array) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = (c >>> 8) ^ crcTable[(c ^ bytes[i]) & 255];
+  return (c ^ 0xffffffff) >>> 0;
+}
+
 export async function sanitisePNG(input:Uint8Array){
  if(input.length>1048576||input.length<45||[137,80,78,71,13,10,26,10].some((v,i)=>input[i]!==v))throw new Error('Upload a PNG image no larger than 1 MB');
  const view=new DataView(input.buffer,input.byteOffset,input.byteLength);let pos=8,width=0,height=0,bpp=0,ended=false;const keep:Uint8Array[]=[input.slice(0,8)],data:Uint8Array[]=[];
@@ -11,7 +23,26 @@ export async function sanitisePNG(input:Uint8Array){
  pos+=size+12;
  }
  if(!ended||pos!==input.length||!data.length)throw new Error('Incomplete PNG');
- const joined=new Uint8Array(data.reduce((n,c)=>n+c.length,0));let off=0;for(const c of data){joined.set(c,off);off+=c.length;}const reader=new Blob([joined]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();const expected=(width*bpp+1)*height;let length=0,rowOffset=0;
- while(true){const {value,done}=await reader.read();if(done)break;for(const v of value){if(rowOffset===0&&v>4){await reader.cancel();throw new Error('Invalid PNG row filter');}rowOffset=(rowOffset+1)%(width*bpp+1);}length+=value.length;if(length>expected){await reader.cancel();throw new Error('Image decoded size exceeds its header');}}
+ const joined=new Uint8Array(data.reduce((n,c)=>n+c.length,0));let off=0;for(const c of data){joined.set(c,off);off+=c.length;}const reader=new Blob([joined]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+ const stride = width * bpp + 1;
+ const expected = stride * height;
+ let length = 0, nextFilter = 0;
+ while (true) {
+   const { value, done } = await reader.read();
+   if (done) break;
+   // Track the absolute offset because a decoded chunk can start mid-row.
+   const end = length + value.length;
+   for (; nextFilter < end; nextFilter += stride) {
+     if (value[nextFilter - length] > 4) {
+       await reader.cancel();
+       throw new Error('Invalid PNG row filter');
+     }
+   }
+   length = end;
+   if (length > expected) {
+     await reader.cancel();
+     throw new Error('Image decoded size exceeds its header');
+   }
+ }
  if(length!==expected)throw new Error('Image pixel data is incomplete');const output=new Uint8Array(keep.reduce((n,c)=>n+c.length,0));off=0;for(const c of keep){output.set(c,off);off+=c.length;}return {bytes:output,width,height};
 }
