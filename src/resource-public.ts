@@ -1,3 +1,4 @@
+import { itemSelection } from './item-selection.ts';
 import { checkMessage, openMessages, ticket } from './open-message.ts';
 import { error, escape, html, json, limited, readJSON, text } from './common.ts';
 import { resourceConfiguration, object, type ResourceConfiguration } from './resource-config.ts';
@@ -201,7 +202,10 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
         : '<h1>Messages are closed</h1><p>You can still browse the approved collection.</p>';
       return html(config.title, `<div class="postcard-return"><a href="${publicBase}/">Back to ${escape(config.title)}</a>${profile}</div>${state === 'open' ? postcardForm(resourceBase, base, 'Ask the owner for the guest code.', openMessages(env, row) ? await ticket(env, url.origin) : '') : closed}`, base, 'guestbook', config.theme, 'Leave a message for the owner to review.', url.origin, path, url.origin, config.title);
     }
-    const items = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND status='approved' AND ${lineageEligibleSQL('i')} ORDER BY created_at DESC,id LIMIT 100`).bind(id).all<ResourceItem>();
+    const ids = tail === '/api/items' ? itemSelection(req) : [];
+    if (!ids) return error('Invalid item selection.', 400);
+    const filter = ids.length ? ' AND i.id IN (SELECT value FROM json_each(?))' : '';
+    const items = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND status='approved' AND ${lineageEligibleSQL('i')}${filter} ORDER BY created_at DESC,id LIMIT 100`).bind(id, ...(ids.length ? [JSON.stringify(ids)] : [])).all<ResourceItem>();
     if (tail === '/api/items') return json({ contract: 1, provider: 'guestbook', resource: id, items: items.results.map(item => itemView(item, url, base, row)) });
     if (tail !== '/') return error('Page not found.', 404);
     const state = await invitationState(env, row, current);

@@ -94,6 +94,10 @@ for (const base of ['', '/guestbook']) test('two real resource scopes keep indep
     assert.equal((await f.request(`/r/${resourceA}/media/${item.id}`, null, { owner: false })).status, 404);
     const moderated = await f.command(resourceA, 'moderate', { expectedVersion: a.resource.version, item: item.id, itemRevision: 1, status: 'approved' });
     assert.equal(moderated.status, 200);
+    const select = async (page, ids) => (await (await f.request(page + '/api/items', null, { owner: false, headers: { 'Guestbook-Item-Ids': ids } })).json()).items;
+    assert.deepEqual((await select(pageA, item.id)).map(row => row.id), [item.id]);
+    assert.deepEqual(await select(pageA, 'another-item'), []);
+    assert.deepEqual(await select(pageB, item.id), []);
     const foreignModeration = await f.command(resourceB, 'moderate', { expectedVersion: b.resource.version, item: item.id, itemRevision: 2, status: 'deleted' });
     assert.equal(foreignModeration.status, 409, 'an owner-selected resource cannot moderate an item in a different resource');
     assert.equal((await f.request(`/r/${resourceA}/media/${item.id}`, null, { owner: false })).status, 200);
@@ -759,4 +763,21 @@ for (const base of ['', '/guestbook']) test('private invitation diagnosis isolat
     f.sqlite.exec("UPDATE guestbook_resources SET visible=0");
     assert.equal((await diagnose()).invitation,'private');
   } finally { f.close(); }
+});
+
+test('selected provider photos can predate the public list but must still be approved', async t => {
+  const f = fixture('/guestbook');
+  t.after(() => f.close());
+  const insert = f.sqlite.prepare("INSERT INTO photos(id,caption,status,created_at) VALUES(?,'Test','approved',?)");
+  for (let i = 0; i < 200; i++) insert.run('photo-' + i, String(i).padStart(3, '0'));
+  const read = ids => f.request('/api/items', null, { owner: false, headers: { 'Guestbook-Item-Ids': ids } });
+  const ids = Array.from({ length: 64 }, (_, i) => 'photo-' + i);
+  assert.equal((await (await f.request('/api/items')).json()).items.length, 100);
+  const response = await read(ids.join(','));
+  assert.match(response.headers.get('Cache-Control'), /no-store/);
+  assert.deepEqual((await response.json()).items.map(item => item.id), [...ids].reverse());
+  f.sqlite.exec("UPDATE photos SET status='hidden' WHERE id='photo-0'");
+  assert.deepEqual((await (await read('photo-0')).json()).items, []);
+  for (const value of ['', 'bad/id', 'x'.repeat(65), [...ids, 'extra'].join(',')])
+    assert.equal((await read(value)).status, 400);
 });

@@ -1,3 +1,4 @@
+import { itemSelection } from './item-selection.ts';
 import { publicPhotoView } from './photo-view.ts';
 import {health,publish,pageEvent,postcardReceiptEvent,type PublisherEnv} from "./publisher.mjs";
 import {
@@ -112,9 +113,12 @@ const app = {
         });
       if (path === "/app.manifest.json") return json(MANIFEST);
       if (path === "/api/items" && req.method === "GET") {
-        const { results } = await env.DB.prepare(
-          "SELECT * FROM photos WHERE status='approved' ORDER BY created_at DESC LIMIT 100",
-        ).all();
+        const ids = itemSelection(req);
+        if (!ids) return error("Invalid item selection.", 400);
+        const query = ids.length
+          ? env.DB.prepare("SELECT * FROM photos WHERE status='approved' AND id IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC LIMIT 100").bind(JSON.stringify(ids))
+          : env.DB.prepare("SELECT * FROM photos WHERE status='approved' ORDER BY created_at DESC LIMIT 100");
+        const { results } = await query.all();
         return json({
           contract: 1,
           provider: "guestbook",
