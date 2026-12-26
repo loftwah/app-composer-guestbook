@@ -1,4 +1,4 @@
-import { itemSelection } from './item-selection.ts';
+import { itemSelection, selectionResult } from './item-selection.ts';
 import { postage } from "./postage.ts";
 import { publicPhotoView } from './photo-view.ts';
 import {health,publish,pageEvent,postcardReceiptEvent,type PublisherEnv} from "./publisher.mjs";
@@ -120,10 +120,12 @@ const app = {
           ? env.DB.prepare("SELECT * FROM photos WHERE status='approved' AND id IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC LIMIT 100").bind(JSON.stringify(ids))
           : env.DB.prepare("SELECT * FROM photos WHERE status='approved' ORDER BY created_at DESC LIMIT 100");
         const { results } = await query.all();
+        const items = results.map((p) => item(p, u.origin, base)).filter((entry) => entry !== null);
         return json({
           contract: 1,
           provider: "guestbook",
-          items: results.map((p) => item(p, u.origin, base)),
+          items,
+          ...selectionResult(ids, items),
         });
       }
       const match = path.match(/^\/api\/items\/([a-zA-Z0-9-]{1,64})$/);

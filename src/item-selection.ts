@@ -9,3 +9,11 @@ export function itemSelection(req: Request): string[] | null {
     ? ids
     : null;
 }
+
+// Echo only caller-supplied IDs. A hidden item and a nonexistent one must
+// return the same result. Omit this field on ordinary paginated lists.
+export function selectionResult(ids: string[], items: { id: string }[]) {
+  if (!ids.length) return {};
+  const available = new Set(items.map((item) => item.id));
+  return { unavailableIds: [...new Set(ids)].filter((id) => !available.has(id)) };
+}

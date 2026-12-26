@@ -98,6 +98,8 @@ for (const base of ['', '/guestbook']) test('two real resource scopes keep indep
     assert.deepEqual((await select(pageA, item.id)).map(row => row.id), [item.id]);
     assert.deepEqual(await select(pageA, 'another-item'), []);
     assert.deepEqual(await select(pageB, item.id), []);
+    const scoped = await f.request(pageB + '/api/items', null, { owner: false, headers: { 'Guestbook-Item-Ids': item.id + ',absent' } });
+    assert.deepEqual((await scoped.json()).unavailableIds, [item.id, 'absent']);
     const foreignModeration = await f.command(resourceB, 'moderate', { expectedVersion: b.resource.version, item: item.id, itemRevision: 2, status: 'deleted' });
     assert.equal(foreignModeration.status, 409, 'an owner-selected resource cannot moderate an item in a different resource');
     assert.equal((await f.request(`/r/${resourceA}/media/${item.id}`, null, { owner: false })).status, 200);
@@ -783,6 +785,10 @@ test('selected provider photos can predate the public list but must still be app
   assert.deepEqual((await response.json()).items.map(item => item.id), [...ids].reverse());
   f.sqlite.exec("UPDATE photos SET status='hidden' WHERE id='photo-0'");
   assert.deepEqual((await (await read('photo-0')).json()).items, []);
+  const mixed = await (await read('photo-0,absent,photo-1,absent')).json();
+  assert.deepEqual(mixed.items.map(item => item.id), ['photo-1']);
+  assert.deepEqual(mixed.unavailableIds, ['photo-0', 'absent']);
+  assert.equal((await (await f.request('/api/items')).json()).unavailableIds, undefined);
   for (const value of ['', 'bad/id', 'x'.repeat(65), [...ids, 'extra'].join(',')])
     assert.equal((await read(value)).status, 400);
 });

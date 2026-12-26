@@ -1,4 +1,4 @@
-import { itemSelection } from './item-selection.ts';
+import { itemSelection, selectionResult } from './item-selection.ts';
 import { checkMessage, openMessages, ticket } from './open-message.ts';
 import { error, escape, html, json, limited, readJSON, text } from './common.ts';
 import { resourceConfiguration, object, type ResourceConfiguration } from './resource-config.ts';
@@ -206,7 +206,10 @@ export async function resourcePublicRoute(req: Request, env: ResourceEnv, base: 
     if (!ids) return error('Invalid item selection.', 400);
     const filter = ids.length ? ' AND i.id IN (SELECT value FROM json_each(?))' : '';
     const items = await env.DB.prepare(`SELECT id,caption,author,revision,synthetic FROM guestbook_resource_items i WHERE resource_id=? AND status='approved' AND ${lineageEligibleSQL('i')}${filter} ORDER BY created_at DESC,id LIMIT 100`).bind(id, ...(ids.length ? [JSON.stringify(ids)] : [])).all<ResourceItem>();
-    if (tail === '/api/items') return json({ contract: 1, provider: 'guestbook', resource: id, items: items.results.map(item => itemView(item, url, base, row)) });
+    if (tail === '/api/items') {
+      const visible = items.results.map(item => itemView(item, url, base, row));
+      return json({ contract: 1, provider: 'guestbook', resource: id, items: visible, ...selectionResult(ids, visible) });
+    }
     if (tail !== '/') return error('Page not found.', 404);
     const state = await invitationState(env, row, current);
     const invitation = state === 'open'
