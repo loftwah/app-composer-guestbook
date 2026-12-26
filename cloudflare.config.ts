@@ -69,9 +69,13 @@ export default defineConfig(({ mode }) => {
         ...(preview
           ? {}
           : {
-              OPEN_MESSAGE_INVITATION: bindings.text(
-                target.vars.OPEN_MESSAGE_INVITATION,
-              ),
+              ...(target.vars.OPEN_MESSAGE_INVITATION
+                ? {
+                    OPEN_MESSAGE_INVITATION: bindings.text(
+                      target.vars.OPEN_MESSAGE_INVITATION,
+                    ),
+                  }
+                : {}),
               DB: bindings.d1({ name: db.database_name, id: db.database_id }),
               MEDIA: bindings.r2({ name: bucket.bucket_name }),
             }),

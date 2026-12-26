@@ -1,3 +1,4 @@
+import { destination, verifyOwnerBuild } from "./owner-target.mjs";
 import { verifySharing } from "./verify-sharing.mjs";
 import {
   createGitHubAdapter,
@@ -20,13 +21,15 @@ const sha = git(["rev-parse", "HEAD"]);
 const root = realpathSync(".");
 const remote = git(["remote", "get-url", "origin"]);
 const targetConfig = readFileSync("wrangler.jsonc");
-const { account_id: accountId, d1_databases: databases } =
-  JSON.parse(targetConfig);
+const config = JSON.parse(targetConfig);
+const { account_id: accountId, d1_databases: databases } = config;
+const target = destination(process.argv.slice(2), config, remote);
+const { repo, origin } = target;
 const [db] = databases;
 if (
   databases.length !== 1 ||
   db.binding !== "DB" ||
-  db.database_name !== "composer-guestbook" ||
+  (!target.owner && db.database_name !== "composer-guestbook") ||
   !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(db.database_id) ||
   db.migrations_dir !== "migrations" ||
   !/^[a-f0-9]{32}$/.test(accountId) ||
@@ -57,6 +60,14 @@ const unchanged = () => {
       !readFileSync("wrangler.jsonc").equals(targetConfig)
     )
       throw new Error("Source or target identity changed");
+    target.recheck?.();
+    if (
+      target.owner &&
+      !target.checkOnly &&
+      git(["ls-remote", "--exit-code", "origin", "refs/heads/main"]) !==
+        sha + "\trefs/heads/main"
+    )
+      throw Error("Owner main does not match the selected revision.");
     for (const file of files) {
       const stat = lstatSync(file.path);
       if (
@@ -79,15 +90,29 @@ const unchanged = () => {
     );
   }
 };
-const repo = "loftwah/app-composer-guestbook";
-const origin = "https://guestbook.loftwah.com";
+if (target.checkOnly) {
+  unchanged();
+  console.log(
+    JSON.stringify({
+      status: "owner-target-checked",
+      app: "guestbook",
+      repo,
+      origin,
+      revision: sha,
+      remoteChecked: false,
+      deployed: false,
+    }),
+  );
+  process.exit(0);
+}
 const release = createReleaseRun({
   repo,
   project: "guestbook",
   sha,
   kind: "worker-d1-r2",
   releasePath: "scripts/deploy.mjs",
-  github: createGitHubAdapter({ repo }),
+  github: target.owner ? null : createGitHubAdapter({ repo }),
+  receiptDir: target.owner ? ".release/owner-timing" : ".release/timing",
   firstEditAt: process.env.GUESTBOOK_FIRST_EDIT_AT,
 });
 let phase = "reviewed source";
@@ -122,7 +147,9 @@ try {
   const retry = await release.flushPending();
   if (retry.remaining)
     console.error(
-      "Delivery SLA alert pending. Retry with pnpm release:watchdog --retry-pending.",
+      target.owner
+        ? "Review local delivery alerts in .release/owner-timing/pending."
+        : "Delivery SLA alert pending. Retry with pnpm release:watchdog --retry-pending.",
     );
   await stage("reviewed source", unchanged);
   await run("qualification", ["check"]);
@@ -130,6 +157,8 @@ try {
   await stage("source before build", unchanged);
   await run("Worker dry run", ["build:worker"]);
   await stage("source before migration", unchanged);
+  if (target.owner)
+    await stage("owner build target", () => verifyOwnerBuild(config));
   // Apply only this reviewed app's forward migrations to the explicit root DB.
   // A failed migration aborts here; source changes during it must stop upload too.
   // cf takes an ID and defaults to remote access. Keep the production
@@ -158,15 +187,21 @@ try {
     let verified = false;
     for (let attempt = 0; attempt < 12; attempt++) {
       try {
-        const response = await fetch(
-          "https://guestbook.loftwah.com/build.json",
-          {
-            cache: "no-store",
-            headers: { "User-Agent": "Mozilla/5.0 (AppComposer verification)" },
-            signal: AbortSignal.timeout(10000),
-          },
-        );
-        if (response.ok && (await response.json()).revision === sha) {
+        const response = await fetch(origin + "/build.json", {
+          cache: "no-store",
+          redirect: "error",
+          headers: { "User-Agent": "Mozilla/5.0 (AppComposer verification)" },
+          signal: AbortSignal.timeout(10000),
+        });
+        const build = response.ok && (await response.json());
+        if (
+          build.revision === sha &&
+          (!target.owner ||
+            (build.app === "guestbook" &&
+              build.resourceAccount === accountId &&
+              build.resourceEnvironment === "production" &&
+              build.resourcesEnabled === true))
+        ) {
           verified = true;
           break;
         }
@@ -181,7 +216,7 @@ try {
     let sharingVerified = false;
     for (let attempt = 0; attempt < 8; attempt++) {
       try {
-        await verifySharing("https://guestbook.loftwah.com");
+        await verifySharing(origin);
         sharingVerified = true;
         break;
       } catch (error) {

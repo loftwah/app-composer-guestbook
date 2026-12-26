@@ -35,6 +35,10 @@ function releaseFixture(action, initialAction = "") {
       join(workspace, "lib/delivery/release-timing.mjs"),
     );
     copyFileSync(
+      new URL("../scripts/owner-target.mjs", import.meta.url),
+      join(workspace, "scripts/owner-target.mjs"),
+    );
+    copyFileSync(
       new URL("../scripts/deploy.mjs", import.meta.url),
       join(workspace, "scripts/deploy.mjs"),
     );
@@ -66,7 +70,12 @@ function releaseFixture(action, initialAction = "") {
     git(["init", "-b", "main"]);
     git(["config", "user.name", "Fictional fixture"]);
     git(["config", "user.email", "fixture@example.test"]);
-    git(["remote", "add", "origin", "https://github.com/fictional/state.git"]);
+    git([
+      "remote",
+      "add",
+      "origin",
+      "https://github.com/loftwah/app-composer-guestbook.git",
+    ]);
     git(["add", "."]);
     git(["commit", "-m", "Fictional fixture base"]);
     const base = git(["rev-parse", "HEAD"]);

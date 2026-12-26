@@ -51,3 +51,50 @@ interruption and `pnpm release:watchdog --retry-pending` after a GitHub outage.
 - `pnpm test:member-runtime` builds the production bundle and exercises the named service in an isolated fictional database and bucket.
 
 Keep production migrations inside the guarded release. cf uses the D1 database ID and defaults to remote access. A code rollback must preserve the existing database, migration history, private media, secrets and service bindings.
+
+## Deploy Guestbook to your own Worker
+
+Use the reviewed Guestbook checkout on a clean, pushed `main` in your GitHub repository. The destination needs its own Worker, HTTPS custom domain, D1 database and private R2 bucket. Confirm those resources and the matching Composer installation with the owner. Keep the server credential in the existing secret channel. Neither command below creates storage or sets secrets.
+
+Save the agreed destination in a private JSON file outside the checkout. Replace every fictional value with the reviewed destination. Use the repository URL without a `.git` suffix and the two HTTPS origins without paths or trailing slashes.
+
+```json
+{
+  "version": 1,
+  "app": "guestbook",
+  "repository": "https://github.com/fictional/pier",
+  "accountId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "worker": "pier-guestbook",
+  "publicOrigin": "https://guest.pier.test",
+  "composerOrigin": "https://studio.pier.test",
+  "database": {
+    "name": "pier-records",
+    "id": "12345678-1234-4234-8234-123456789abc"
+  },
+  "bucket": "pier-photos"
+}
+```
+
+Commit the corresponding production configuration in `wrangler.jsonc`. Set `account_id`, Worker `name` and one custom domain matching the Guestbook host. Turn off `workers_dev` and `preview_urls`. Keep the preview isolated. Match the name and ID of `DB` with migrations in `migrations`, and bind the private bucket to `MEDIA`. Keep only these five production variables.
+
+| Variable | Value |
+| --- | --- |
+| PUBLIC_ORIGIN | Guestbook origin |
+| RESOURCE_ACCOUNT_ID | Destination account ID |
+| RESOURCE_ENVIRONMENT | production |
+| MEMBER_ISSUER | Composer origin |
+| OWNER_STUDIO_URL | Composer origin followed by `/_emdash/admin/plugins/composer-miniapps/apps?app=guestbook` |
+
+Remove the original installation’s `OPEN_MESSAGE_INVITATION`. Keep the upstream manifest and release scripts intact. Run the local check after reviewing and pushing the configuration.
+
+```sh
+pnpm run deploy --check-owner-target /private/path/guestbook.json
+```
+
+The local verdict checks the file, bindings, tracked bytes, remote URL and cached `origin/main`. It makes no network requests. Provider ownership, permissions, current remote revision and actual serving status still need verification. Once deployment is authorised, use the same file.
+
+```sh
+pnpm run deploy --owner-target /private/path/guestbook.json
+```
+
+The release checks the remote revision, runs qualification and compares the dry run with the destination before migrating. A migration failure stops upload. Correct the cause and retry from reviewed main without resetting the database. Guestbook checks the selected site’s build, account and sharing image. If verification fails after upload, inspect that deployment before retrying. Timing receipts stay under `.release/owner-timing`. No issue is filed against the upstream project.
