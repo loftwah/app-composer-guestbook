@@ -1,6 +1,7 @@
 import { destination, verifyOwnerBuild } from "./owner-target.mjs";
 import { verifySharing } from "./verify-sharing.mjs";
 import {
+  COMPOSER_LIMIT_MS,
   createGitHubAdapter,
   createReleaseRun,
 } from "../lib/delivery/release-timing.mjs";
@@ -113,6 +114,8 @@ const release = createReleaseRun({
   releasePath: "scripts/deploy.mjs",
   github: target.owner ? null : createGitHubAdapter({ repo }),
   receiptDir: target.owner ? ".release/owner-timing" : ".release/timing",
+  targetMs: COMPOSER_LIMIT_MS,
+  limitMs: COMPOSER_LIMIT_MS,
   firstEditAt: process.env.GUESTBOOK_FIRST_EDIT_AT,
 });
 let phase = "reviewed source";

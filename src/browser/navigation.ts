@@ -55,11 +55,21 @@ const items = [
 ];
 const count = document.querySelector<HTMLElement>("#gallery-count");
 const empty = document.querySelector<HTMLElement>("#gallery-empty");
+// Match every word on the same postcard, in either caption or alias order.
+const fold = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1");
+const index = items.map((item) => ({
+  item,
+  text: fold(item.textContent ?? ""),
+}));
 function filterCollection() {
-  const query = search?.value.trim().toLocaleLowerCase() ?? "";
+  const terms = fold(search?.value.trim() ?? "").split(/\s+/);
   let visible = 0;
-  for (const item of items) {
-    item.hidden = !(item.textContent ?? "").toLocaleLowerCase().includes(query);
+  for (const { item, text } of index) {
+    item.hidden = !terms.every((term) => text.includes(term));
     if (!item.hidden) visible++;
   }
   if (count) count.textContent = `${visible} of ${items.length} moments`;

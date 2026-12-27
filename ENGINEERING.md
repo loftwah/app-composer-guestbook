@@ -35,7 +35,7 @@ already checks generated source and types. The deploy then runs the Worker dry
 run, checks the source again before migration and upload, and verifies the live
 revision and sharing metadata. Keep using `pnpm build` for a separate local build.
 
-The routine target is three minutes. At five minutes the release reports a
+Routine releases must finish in under 120 seconds. At 120 seconds the release reports a
 breach to this repository and continues the safety checks. Use a repository
 token with Issues write access as `GH_TOKEN` for reporting. Keep receipts in
 `.release/timing/` private. Run `pnpm release:watchdog --check-stuck` after an

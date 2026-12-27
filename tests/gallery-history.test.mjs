@@ -13,7 +13,7 @@ function wall(history) {
   const search = new EventTarget();
   search.value = "";
   const count = {};
-  const items = [{ textContent: "High tide" }, { textContent: "Sunset" }];
+  const items = [{ textContent: "High tide José" }, { textContent: "Sunset" }];
   const document = {
     documentElement: {
       dataset: { app: "guestbook" },
@@ -75,4 +75,15 @@ test("search still works when the browser denies history writes", () => {
   });
   visit.enter("missing");
   assert.equal(visit.count.textContent, "0 of 2 moments");
+});
+
+test("all words must belong to one card, in any order across caption and alias", () => {
+  const visit = wall({});
+  visit.enter("JOSE   tide");
+  assert.equal(visit.count.textContent, "1 of 2 moments");
+  assert.equal(visit.items[0].hidden, false);
+  visit.enter("José sunset");
+  assert.equal(visit.count.textContent, "0 of 2 moments");
+  visit.enter("  ");
+  assert.equal(visit.count.textContent, "2 of 2 moments");
 });
