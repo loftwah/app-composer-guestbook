@@ -51,9 +51,25 @@ window.addEventListener("storage", (event) => {
 const sheet = document.querySelector("#contact-sheet");
 if (sheet) {
     sheet.hidden = false;
+    if (window.history?.state?.guestbookCompact === true)
+        sheet.setAttribute("aria-pressed", "true");
     sheet.addEventListener("click", () => {
         const pressed = sheet.getAttribute("aria-pressed") === "true";
         sheet.setAttribute("aria-pressed", String(!pressed));
+        try {
+            const state = window.history.state;
+            if (state != null && (typeof state !== "object" || Array.isArray(state)))
+                return;
+            const next = { ...state };
+            if (pressed)
+                delete next.guestbookCompact;
+            else
+                next.guestbookCompact = true;
+            window.history.replaceState(next, "");
+        }
+        catch {
+            // Keep the layout usable if the browser disallows history updates.
+        }
     });
 }
 // Collection filtering stays app-owned; the shared launcher only finds apps.
@@ -110,6 +126,20 @@ if (search) {
     search.addEventListener("input", () => {
         filterCollection();
         remember();
+    });
+    document.querySelector("#show-wall")?.addEventListener("click", () => {
+        search.value = "";
+        filterCollection();
+        remember();
+        search.focus();
+    });
+    search.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing || !search.value.trim())
+            return;
+        items
+            .find((item) => !item.hidden)
+            ?.querySelector("a")
+            ?.focus();
     });
     search.addEventListener("change", remember);
     window.addEventListener("pageshow", filterCollection);
