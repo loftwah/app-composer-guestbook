@@ -270,7 +270,7 @@ header .app-tools button[data-book-solid][aria-pressed=true],
   #contact-sheet { min-height: 44px; margin: 0; padding: 9px 12px; font-size: 14px; }
   #contact-sheet svg { vertical-align: middle; margin-right: 8px; }
   #contact-sheet[aria-pressed=true] { background: var(--fg); color: var(--bg); box-shadow: inset 0 2px 4px #0003; }
-  .collection-section:has(#contact-sheet[aria-pressed=true]) .gallery { grid-template-columns: repeat(auto-fit,minmax(min(100%,max(125px,18%)),1fr)); gap: 12px; }
+  .collection-section:has(#contact-sheet[aria-pressed=true]) .gallery { grid-template-columns: repeat(auto-fill,minmax(min(100%,max(125px,18%)),1fr)); gap: 12px; }
   .collection-section:has(#contact-sheet[aria-pressed=true]) .gallery article { padding: 7px; overflow-wrap: anywhere; }
   .collection-section:has(#contact-sheet[aria-pressed=true]) .gallery h3 { font-size: 16px; margin-block: 8px 4px; }
   .collection-section .gallery-controls label { margin: 0; min-width: 0; width: 100%; }
