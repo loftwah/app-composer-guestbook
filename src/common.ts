@@ -265,7 +265,14 @@ header .app-tools button[data-book-solid][aria-pressed=true],
   .collection-section:has(.gallery-controls) { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) minmax(0,40%); gap: 10px 24px; margin-top: 28px; }
   .collection-section .collection-heading { display: block; margin: 0; }
   .collection-heading h2 { font-size: clamp(25px,3vw,40px); line-height: 1.12; letter-spacing: -.035em; margin-bottom: 7px; }
-  .collection-section .gallery-controls { margin: 0; }
+  .collection-section .gallery-controls { margin: 0; flex-flow: row wrap; align-items: end; gap: 8px; }
+  .collection-section .gallery-controls label:has(#gallery-search) { flex: 1 1 12rem; }
+  #contact-sheet { min-height: 44px; margin: 0; padding: 9px 12px; font-size: 14px; }
+  #contact-sheet svg { vertical-align: middle; margin-right: 8px; }
+  #contact-sheet[aria-pressed=true] { background: var(--fg); color: var(--bg); box-shadow: inset 0 2px 4px #0003; }
+  .collection-section:has(#contact-sheet[aria-pressed=true]) .gallery { grid-template-columns: repeat(auto-fit,minmax(min(100%,max(125px,18%)),1fr)); gap: 12px; }
+  .collection-section:has(#contact-sheet[aria-pressed=true]) .gallery article { padding: 7px; overflow-wrap: anywhere; }
+  .collection-section:has(#contact-sheet[aria-pressed=true]) .gallery h3 { font-size: 16px; margin-block: 8px 4px; }
   .collection-section .gallery-controls label { margin: 0; min-width: 0; width: 100%; }
   .collection-section .gallery-controls input { margin-bottom: 0; }
   .collection-section :is(.gallery,#gallery-empty,#gallery-count) { grid-column: 1/-1; margin: 0; }

@@ -48,6 +48,14 @@ window.addEventListener("storage", (event) => {
     if (event.key === materialKey)
         displaySolid(event.newValue === "true");
 });
+const sheet = document.querySelector("#contact-sheet");
+if (sheet) {
+    sheet.hidden = false;
+    sheet.addEventListener("click", () => {
+        const pressed = sheet.getAttribute("aria-pressed") === "true";
+        sheet.setAttribute("aria-pressed", String(!pressed));
+    });
+}
 // Collection filtering stays app-owned; the shared launcher only finds apps.
 const search = document.querySelector("#gallery-search");
 const items = [
