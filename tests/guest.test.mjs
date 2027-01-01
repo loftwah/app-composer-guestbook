@@ -320,3 +320,22 @@ for (const base of ["", "/guestbook"]) test("owner-only limits isolate a full qu
     assert.doesNotMatch(await (await check(owner,"GET","text/html")).text(),/data:application|secret-|has room/);
   }finally{f.sqlite.close()}
 });
+
+test('partial owner edits preserve later closures and unrelated settings', async () => {
+  const f = fixture();
+  try {
+    const save = (values) => f.request('/api/config', values, {token: f.env.OWNER_API_TOKEN});
+    const settings = () => JSON.parse(f.sqlite.prepare("SELECT value FROM settings WHERE id='config'").get().value);
+    await f.configure({guestAccess: 'closed', theme: 'midnight', intro: 'New intro'});
+    const original = settings();
+    const stale = {title: 'Night boat', intro: 'Old intro', theme: 'daylight', layout: 'grid', guestAccess: 'postcards'};
+    for (const changedFields of ['title', ['submissionsPaused'], [null]]) {
+      assert.equal((await save({...stale, changedFields})).status, 400);
+      assert.deepEqual(settings(), original);
+    }
+    assert.equal((await save({...stale, changedFields: ['title']})).status, 200);
+    assert.deepEqual(settings(), {...original, title: 'Night boat'});
+    assert.equal((await save({...stale, changedFields: ['guestAccess']})).status, 200);
+    assert.deepEqual(settings(), {...original, title: 'Night boat', guestAccess: 'postcards'});
+  } finally { f.sqlite.close(); }
+});

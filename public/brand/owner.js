@@ -45,7 +45,23 @@ const config = document.querySelector("#config");
 config?.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-        await api("/api/config", Object.fromEntries(new FormData(config)));
+        const values = new FormData(config);
+        const changedFields = [];
+        for (const [name, value] of values) {
+            const field = config.elements.namedItem(name);
+            const changed = field instanceof HTMLSelectElement
+                ? value !==
+                    (field.querySelector("option[selected]") ??
+                        field.options[0])?.value
+                : (field instanceof HTMLInputElement ||
+                    field instanceof HTMLTextAreaElement) &&
+                    value !== field.defaultValue;
+            if (changed)
+                changedFields.push(name);
+        }
+        if (!changedFields.includes("guestAccess"))
+            values.delete("guestAccess");
+        await api("/api/config", { ...Object.fromEntries(values), changedFields });
         location.reload();
     }
     catch (error) {

@@ -528,6 +528,14 @@ export async function commonAPI(
       theme: ["daylight", "midnight"].includes(b.theme) ? b.theme : "daylight",
       layout: ["grid", "editorial"].includes(b.layout) ? b.layout : "grid",
     };
+    // Preserve writes from other owner tabs. Older clients submit full settings.
+    if (b.changedFields !== undefined) {
+      if (!Array.isArray(b.changedFields) ||
+          !b.changedFields.every((key: unknown) => typeof key === "string" && Object.hasOwn(c, key)))
+        return error("Check the changed settings.");
+      for (const key of Object.keys(c))
+        if (!b.changedFields.includes(key)) delete (c as Record<string, unknown>)[key];
+    }
     await env.DB.prepare(
       "INSERT INTO settings(id,value) VALUES('config',?) ON CONFLICT(id) DO UPDATE SET value=json_patch(settings.value,excluded.value)",
     )
