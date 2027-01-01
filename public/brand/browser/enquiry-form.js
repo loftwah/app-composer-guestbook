@@ -13,7 +13,7 @@ import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-mode
             throw Error("The declared enquiry form is incomplete.");
         return element;
     };
-    const status = required("[data-status]"), send = required("[data-send]"), check = required("[data-check]"), retry = required("[data-retry]"), original = required("[data-original-values]"), receiptPanel = required("[data-receipt-panel]"), intentLabel = required("[data-intent]"), deliverables = required("[data-deliverables]"), add = required("[data-add-deliverable]"), start = required("[name=starting_point]"), existing = required("[data-existing-site]");
+    const status = required("[data-status]"), consent = required("[name=consent]"), send = required("[data-send]"), check = required("[data-check]"), retry = required("[data-retry]"), original = required("[data-original-values]"), receiptPanel = required("[data-receipt-panel]"), intentLabel = required("[data-intent]"), deliverables = required("[data-deliverables]"), add = required("[data-add-deliverable]"), start = required("[name=starting_point]"), existing = required("[data-existing-site]");
     const replyConsent = form.querySelector("[name=replyConsent]");
     const recipient = form.querySelector("[name=recipient]");
     const storageKey = "guestbook.enquiry/1:" + location.origin + location.pathname;
@@ -49,6 +49,11 @@ import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-mode
             (Boolean(reply) !== replyConsent?.checked ||
                 (reply !== null && reply.recipient !== recipient?.value.trim())));
     }
+    function retryBlock() {
+        if (submitted && !consent.checked)
+            return "Review delivery consent before retrying.";
+        return replyChanged() ? "Reply choice changed. Retry unavailable." : "";
+    }
     function paint() {
         if (replyConsent && recipient) {
             required("[data-reply-address]").hidden =
@@ -60,10 +65,9 @@ import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-mode
         }
         send.disabled = pending || uncertain !== null;
         check.disabled = pending;
-        retry.disabled = pending || !checkedAbsent || !submitted || replyChanged();
-        retry.textContent = replyChanged()
-            ? "Reply choice changed. Retry unavailable."
-            : "Retry exact submitted brief";
+        const reason = retryBlock();
+        retry.disabled = pending || !checkedAbsent || !submitted || Boolean(reason);
+        retry.textContent = reason || "Retry exact submitted brief";
         original.textContent = submitted
             ? JSON.stringify(submitted.payload.values, null, 2)
             : "The original submitted text is no longer in this page. Only its opaque receipt intent was retained in this tab.";
@@ -206,7 +210,7 @@ import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-mode
                 : {}),
             intent,
             values: clean,
-            consent: required("[name=consent]").checked,
+            consent: consent.checked,
         };
         if (payload.reply && !enquiryRecipient(payload.reply.recipient)) {
             say("Check the email address or leave the reply option off.");
@@ -308,7 +312,7 @@ import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-mode
             !checkedAbsent ||
             !snapshot ||
             snapshot.intent !== uncertain ||
-            replyChanged())
+            retryBlock())
             return;
         pending = true;
         checkedAbsent = false;

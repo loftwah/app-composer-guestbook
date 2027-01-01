@@ -16,6 +16,7 @@ import {
     return element;
   };
   const status = required<HTMLElement>("[data-status]"),
+    consent = required<HTMLInputElement>("[name=consent]"),
     send = required<HTMLButtonElement>("[data-send]"),
     check = required<HTMLButtonElement>("[data-check]"),
     retry = required<HTMLButtonElement>("[data-retry]"),
@@ -76,6 +77,11 @@ import {
         (reply !== null && reply.recipient !== recipient?.value.trim()))
     );
   }
+  function retryBlock() {
+    if (submitted && !consent.checked)
+      return "Review delivery consent before retrying.";
+    return replyChanged() ? "Reply choice changed. Retry unavailable." : "";
+  }
   function paint() {
     if (replyConsent && recipient) {
       required<HTMLElement>("[data-reply-address]").hidden =
@@ -86,10 +92,9 @@ import {
     }
     send.disabled = pending || uncertain !== null;
     check.disabled = pending;
-    retry.disabled = pending || !checkedAbsent || !submitted || replyChanged();
-    retry.textContent = replyChanged()
-      ? "Reply choice changed. Retry unavailable."
-      : "Retry exact submitted brief";
+    const reason = retryBlock();
+    retry.disabled = pending || !checkedAbsent || !submitted || Boolean(reason);
+    retry.textContent = reason || "Retry exact submitted brief";
     original.textContent = submitted
       ? JSON.stringify(submitted.payload.values, null, 2)
       : "The original submitted text is no longer in this page. Only its opaque receipt intent was retained in this tab.";
@@ -240,7 +245,7 @@ import {
         : {}),
       intent,
       values: clean,
-      consent: required<HTMLInputElement>("[name=consent]").checked,
+      consent: consent.checked,
     };
     if (payload.reply && !enquiryRecipient(payload.reply.recipient)) {
       say("Check the email address or leave the reply option off.");
@@ -353,7 +358,7 @@ import {
       !checkedAbsent ||
       !snapshot ||
       snapshot.intent !== uncertain ||
-      replyChanged()
+      retryBlock()
     )
       return;
     pending = true;
