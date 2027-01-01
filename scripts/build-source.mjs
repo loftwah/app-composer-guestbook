@@ -15,6 +15,7 @@ for (const name of [
   "tsconfig.json",
   "tsconfig.publisher.json",
   "tsconfig.browser.json",
+  "tsconfig.delivery.json",
 ]) {
   const config = ts.readConfigFile(resolve(root, name), ts.sys.readFile);
   if (config.error)

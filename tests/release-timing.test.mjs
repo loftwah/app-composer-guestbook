@@ -919,3 +919,29 @@ test("the release can only append to this timing issue and retry a lost reply", 
   assert.equal(writes, 2);
   assert.match(saved, /^<!-- timing-event:recovery:/);
 });
+
+test("a comment-only reporter without an existing issue keeps the same alert queued", async (t) => {
+  const dir = ownedDir(t);
+  const pendingDir = join(dir, "timing", "pending");
+  const clock = fakeClock();
+  const comments = [];
+  let issue = null;
+  const github = {
+    async findOpen() { return issue; },
+    async comment(number) { comments.push(number); return { number }; },
+  };
+  const run = runFor(dir, clock, github);
+  clock.advance(310_000);
+  const receipt = await run.finish({ liveRevision: SHA });
+  assert.equal(receipt.alert.state, "pending");
+  const [name] = readdirSync(pendingDir);
+  const original = readFileSync(join(pendingDir, name), "utf8");
+  assert.match(original, /needs an existing timing issue/);
+  assert.equal((await flushPendingAlerts({ pendingDir, github })).remaining, 1);
+  assert.equal(readFileSync(join(pendingDir, name), "utf8"), original);
+  assert.deepEqual(comments, []);
+  issue = { number: 53 };
+  assert.equal((await flushPendingAlerts({ pendingDir, github })).flushed, 1);
+  assert.deepEqual(comments, [53]);
+  assert.equal(readdirSync(pendingDir).length, 0);
+});

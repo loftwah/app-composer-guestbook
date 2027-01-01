@@ -36,6 +36,7 @@ const files = [
   "tsconfig.json",
   "tsconfig.publisher.json",
   "tsconfig.browser.json",
+  "tsconfig.delivery.json",
   "package.json",
 ];
 let failed = false;

@@ -29,6 +29,11 @@ isolated transport locations and never acquires production records or media.
 
 ## Standalone release timing
 
+`pnpm check:types` checks the release clock against Node types in
+`tsconfig.delivery.json`. It emits no files. The fake-clock tests cover
+reporting failures, including a missing issue for a comment-only reporter.
+A failed alert stays queued until the reporter can deliver it.
+
 Run `pnpm run deploy` from a clean, reviewed checkout. To include editing time, set
 `GUESTBOOK_FIRST_EDIT_AT` to the UTC timestamp of the first edit. Qualification
 already checks generated source and types. The deploy then runs the Worker dry

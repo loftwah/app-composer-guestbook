@@ -192,6 +192,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261229.1
         version: 5.20261229.1
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       cf:
         specifier: 1.4.0
         version: 1.4.0(@types/node@26.6.12)
