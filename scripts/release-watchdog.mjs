@@ -5,7 +5,7 @@
 
 import { existsSync } from "node:fs";
 import {
-  createGitHubAdapter,
+  timingReporter,
   findStuckRuns,
   flushPendingAlerts,
   reportStuckRun,
@@ -20,7 +20,7 @@ const retryPending = args.includes("--retry-pending");
 
 let github = null;
 try {
-  if (repo) github = createGitHubAdapter({ repo });
+  if (repo) github = timingReporter({ repo, token: process.env.GUESTBOOK_ISSUES_TOKEN });
 } catch (error) {
   console.error(`GitHub alert reporter unavailable: ${error.message}`);
 }

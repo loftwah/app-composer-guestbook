@@ -2,13 +2,15 @@ import { destination, verifyOwnerBuild } from "./owner-target.mjs";
 import { verifySharing } from "./verify-sharing.mjs";
 import {
   COMPOSER_LIMIT_MS,
-  createGitHubAdapter,
+  timingReporter,
   createReleaseRun,
 } from "../lib/delivery/release-timing.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
+const issueToken = process.env.GUESTBOOK_ISSUES_TOKEN;
+delete process.env.GUESTBOOK_ISSUES_TOKEN;
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 if (git(["status", "--porcelain"]))
   throw new Error("Commit reviewed source before release");
@@ -112,7 +114,7 @@ const release = createReleaseRun({
   sha,
   kind: "worker-d1-r2",
   releasePath: "scripts/deploy.mjs",
-  github: target.owner ? null : createGitHubAdapter({ repo }),
+  github: target.owner ? null : timingReporter({ repo, token: issueToken }),
   receiptDir: target.owner ? ".release/owner-timing" : ".release/timing",
   targetMs: COMPOSER_LIMIT_MS,
   limitMs: COMPOSER_LIMIT_MS,
@@ -232,7 +234,10 @@ try {
   const receipt = await release.finish({ target: origin, liveRevision: sha });
   console.log(
     "Verified live guestbook " + sha,
+    "guard",
     receipt.status,
+    "first edit to live",
+    receipt.notes.firstEditStatus,
     receipt.totalMs + "ms",
     receipt.runId,
   );

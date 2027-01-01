@@ -36,8 +36,7 @@ run, checks the source again before migration and upload, and verifies the live
 revision and sharing metadata. Keep using `pnpm build` for a separate local build.
 
 Routine releases must finish in under 120 seconds. At 120 seconds the release reports a
-breach to this repository and continues the safety checks. Use a repository
-token with Issues write access as `GH_TOKEN` for reporting. Keep receipts in
+breach to this repository and continues the safety checks. Use a repository-only Issues writer in `GUESTBOOK_ISSUES_TOKEN` for comments on [#43](https://github.com/loftwah/app-composer-guestbook/issues/43). The reporter checks the run ID before retrying and leaves failed alerts pending. It cannot open an issue or use the release login. Keep receipts in
 `.release/timing/` private. Run `pnpm release:watchdog --check-stuck` after an
 interruption and `pnpm release:watchdog --retry-pending` after a GitHub outage.
 
