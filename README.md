@@ -2,7 +2,7 @@
 
 Here / there collects photos and guest postcards for an owner to review before publishing. Visitors browse approved moments; owners control moderation and revoke controlled media at its source. It runs independently and provides approved public items to Linkarooie. MIT.
 
-[Development commands and source ownership](ENGINEERING.md).
+[Development commands and source ownership](ENGINEERING.md) · [Guides and release history](docs/README.md)
 
 `pnpm install --frozen-lockfile; pnpm check; pnpm dev`. The development command applies migrations to local storage and starts the local Worker using the same binding names as production. Keep real photos, personal messages and credentials out of development.
 
@@ -12,7 +12,7 @@ Versioned contract: `app.manifest.json`. Generic provider API: `/api/items` and 
 
 Owner entry is `/owner`. This instance sets `OWNER_STUDIO_URL` to its existing Cloudflare-protected Composer editor, selecting this app. The redirect creates no app session and grants no API permission. The Creator Hub deployment points this link to the owner’s Composer. An installation without that variable uses the local runtime-credential studio. Public registration is not added. Public browsing works without Composer. Owner photo uploads remain invitation/owner-only. An optional guest postcard path is closed by default: the owner can enable it in configuration, and the public puzzle code `hunter2` permits new pending postcards only. It never signs a guest into the owner studio. No anonymous multi-tenant promise. Composition mounts this service under its manifest route. Data remains with the app, never inside Composer.
 
-![Current Loftwah's guestbook public screen](docs/images/public-collection-20261018.png)
+![Loftwah's guestbook public screen](docs/images/public-collection-20261018.png)
 
 Actual production public UI, captured 18 October 2026 at source `1ea82adbafac109be3a13d30071b39fddb925562`. [Phone capture](docs/images/public-collection-20261018-phone.png) · [Capture provenance](docs/images/capture-20261018.json).
 
@@ -33,8 +33,6 @@ Optional server-only daily counts use `USAGE_ENDPOINT` (an explicit HTTPS app-sc
 The launch operator enables its own instances through Wrangler secrets; do not copy those secrets into a fork. The public [app activity](https://composer.loftwah.com/activity) explains retention, limits and missing-count/bot caveats.
 
 Add `?vitals=1` to the public page, then open “Page performance” for local LCP/INP/CLS measurements. Values apply to this load only; unsupported metrics say unavailable. The self-hosted standard `web-vitals` 6.2.3 bundle and Apache licence/provenance are retained. No values, element attribution or page data are uploaded or persisted. Developer console links stay public and do not print app contents.
-
-Original editorial presentation, reviewed 14 October 2026: app-specific illustrated hero and sharing artwork, responsive 600/1200px WebP sources, reserved image dimensions, clear collection/story sections and native browse/contribute actions. Illustration is labelled separately from published contributions. Mounted social URLs resolve inside the app mount. Owner titles, introductions, layouts, moderation, data and configuration contracts are preserved. Asset provenance and optimisation are recorded beside each derivative.
 
 ## Optional guest postcards
 
@@ -67,10 +65,6 @@ The shared header keeps theme switching as a quiet current-mode sun/moon icon. P
 ## Shared Apps launcher
 
 The committed `public/brand/launcher.js` and `launcher.css` follow Composer's maintained launcher contract. The controller is generated from Composer's strictly checked `src/browser/launcher.ts`; app destinations, theme keys and gallery filters stay local. Review and copy updates with Composer's explicit `pnpm ui:assets --check|--write /absolute/this-checkout`, then run this app's checks and release independently. No runtime Composer asset dependency or automatic update is added.
-
-Family typography and launcher refinement, reviewed 18 October 2026: headings use the selected self-hosted Latin Space Grotesk variable font; CSS and preload name the same versioned local asset. The Linkarooie launcher thumbnail uses the reviewed curator crop. Superseded assets remain available. Source and byte provenance: [`public/brand/family-assets-20261018.md`](public/brand/family-assets-20261018.md).
-
-Identity/sharing refinement, 18 October 2026: the app now serves dated optical PNG icons and purpose-first share cards derived from its existing illustration. All five launcher thumbnails are dated local copies. Prior immutable assets and owner configuration are retained; provenance and exact hashes are in `public/brand/identity-sharing-20261018.json`.
 
 ## Owned Guestbook release settings
 
