@@ -67,11 +67,13 @@ import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-mode
         check.disabled = pending;
         const reason = retryBlock();
         retry.disabled = pending || !checkedAbsent || !submitted || Boolean(reason);
-        retry.textContent = reason || "Retry exact submitted brief";
+        const label = reason || "Retry exact submitted brief";
+        if (retry.textContent !== label)
+            retry.textContent = label;
         original.textContent = submitted
             ? JSON.stringify(submitted.payload.values, null, 2)
             : "The original submitted text is no longer in this page. Only its opaque receipt intent was retained in this tab.";
-        add.disabled = deliverables.children.length >= 8;
+        add.disabled = deliverables.children.length >= enquiryLimits.deliverables;
         receiptPanel.hidden = uncertain === null;
         intentLabel.textContent = uncertain ? "Delivery intent: " + uncertain : "";
         existing.hidden = start.value !== "Existing site";
@@ -86,19 +88,19 @@ import { enquiryValues, enquiryLimits, enquiryRecipient, } from "../enquiry-mode
     form.addEventListener("input", changed);
     form.addEventListener("change", changed);
     add.addEventListener("click", () => {
-        if (deliverables.children.length >= 8)
+        if (deliverables.children.length >= enquiryLimits.deliverables)
             return;
         const row = document.createElement("div");
         row.className = "enquiry-deliverable";
         const label = document.createElement("label"), input = document.createElement("input");
         label.textContent = "Deliverable";
         input.required = true;
-        input.maxLength = 120;
+        input.maxLength = enquiryLimits.item;
         input.dataset.item = "";
         label.append(input);
         const detailLabel = document.createElement("label"), detail = document.createElement("textarea");
         detailLabel.textContent = "Useful detail (optional)";
-        detail.maxLength = 300;
+        detail.maxLength = enquiryLimits.detail;
         detail.rows = 2;
         detail.dataset.detail = "";
         detailLabel.append(detail);
